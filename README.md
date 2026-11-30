@@ -12,7 +12,7 @@ The documentation is in [`docs/`](docs/README.md) and on [vehiqlabs.com/sdk](htt
 | --- | --- | --- |
 | `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
 | `sample/` | A sample plug-in in C11: two simulated devices with a small pin multiplexer, CAN and a K-line | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
-| `docs/` | The SDK documentation: the interface, the bus groups, plug-in signatures and the conformance kit | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
+| `docs/` | The SDK documentation: the interface, the bus groups, plug-in signatures and how the conformance kit checks a plug-in | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
 | `CMakeLists.txt` | The build of the sample plug-in | Apache-2.0 (`LICENSE`, `NOTICE`) |
 
 The conformance kit `vehiqlabs-vci-check`, which loads a plug-in and checks it against the interface, is not in this repository. It is free of charge for registered developers; see [the conformance kit](docs/check.md).
