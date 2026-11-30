@@ -86,9 +86,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the C++ sample with MSVC
+      - name: Build with CMake and MSVC
         run: |
-          cmake -S . -B build -DVEHIQLABS_VCI_SAMPLE=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build --config Release
       - name: Run the tests of the C++ wrapper
         run: ctest --test-dir build -C Release --output-on-failure
@@ -96,9 +96,14 @@ jobs:
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
-          $exports = & $dumpbin /nologo /exports build\Release\vehiqlabs_vci_cpp_sample.dll
-          $exports
-          if (-not ($exports -match '^\s*1 number of names\s*$') -or -not ($exports -match '\svehiqlabs_vci_entry\s*$')) { exit 1 }
+          foreach ($plugin in 'vehiqlabs_vci_sample', 'vehiqlabs_vci_cpp_sample') {
+            $exports = & $dumpbin /nologo /exports "build\Release\$plugin.dll"
+            $exports
+            if (-not ($exports -match '^\s*1 number of names\s*$') -or -not ($exports -match '\svehiqlabs_vci_entry\s*$')) { exit 1 }
+            $imports = & $dumpbin /nologo /dependents "build\Release\$plugin.dll" | Select-String -Pattern '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Line.Trim() }
+            $imports
+            if ($imports | Where-Object { $_ -ne 'KERNEL32.dll' }) { exit 1 }
+          }
 
   macos:
     runs-on: macos-15

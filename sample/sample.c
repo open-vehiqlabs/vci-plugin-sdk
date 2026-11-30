@@ -11,7 +11,11 @@ struct vehiqlabs_vci_instance sample_instance;
 
 static void copy_text(char* target, const char* text)
 {
-	strncpy(target, text, vehiqlabs_VCI_TEXT_SIZE - 1u);
+	size_t length = 0;
+	while (length < vehiqlabs_VCI_TEXT_SIZE - 1u && text[length] != '\0')
+		++length;
+	memcpy(target, text, length);
+	memset(target + length, 0, vehiqlabs_VCI_TEXT_SIZE - length);
 }
 
 static vehiqlabs_vci_route route_of(uint32_t bus, uint32_t controller, uint32_t first_role, uint32_t first_pin, uint32_t second_role, uint32_t second_pin)

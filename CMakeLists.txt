@@ -67,7 +67,8 @@ if(NOT VEHIQLABS_VCI_SAMPLE)
 endif()
 
 function(vehiqlabs_vci_sample_target target)
-	set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)
+	set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden
+											   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 	if(MSVC)
 		target_compile_options(${target} PRIVATE /W4)
 	else()

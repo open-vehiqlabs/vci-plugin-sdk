@@ -38,7 +38,7 @@ The sample needs only a C11 compiler and the `include/` folder. On Linux or macO
 cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/*.c -o example_vci.so -lpthread
 ```
 
-On Windows with MinGW-w64 add `sample/vehiqlabs_vci_sample.def` and link statically; with MSVC compile the same files as C11 with `/std:c11` and the `.def` file. For a static build, as on iOS, define `vehiqlabs_VCI_STATIC`: the entry function then has the name given to `vehiqlabs_VCI_ENTRY` instead of `vehiqlabs_vci_entry`, so several plug-ins can be linked into one program. Name every other external symbol of a static plug-in with a prefix of its own.
+On Windows with MinGW-w64 add `sample/vehiqlabs_vci_sample.def` and link statically; with MSVC compile the same files as C11 with `/std:c11`, link the C runtime statically with `/MT` and add the `.def` file. For a static build, as on iOS, define `vehiqlabs_VCI_STATIC`: the entry function then has the name given to `vehiqlabs_VCI_ENTRY` instead of `vehiqlabs_vci_entry`, so several plug-ins can be linked into one program. Name every other external symbol of a static plug-in with a prefix of its own.
 
 Then run the kit on it with its second simulated device as partner:
 
