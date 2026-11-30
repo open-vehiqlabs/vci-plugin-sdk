@@ -35,9 +35,9 @@ Without CMake, one compiler command is enough; see [Building the sample](docs/RE
 
 ## Versions and compatibility
 
-- Releases follow [Semantic Versioning](https://semver.org/). The major and minor numbers of a release are the ABI version that its header declares in `vehiqlabs_VCI_ABI_MAJOR` and `vehiqlabs_VCI_ABI_MINOR`; release 0.1.0 declares ABI 0.1. A patch release does not change the ABI.
-- Before 1.0.0 the ABI may change between minor versions. Release 1.0.0 comes when the ABI is frozen; from then on a minor release only adds to it.
-- vehiqlabs software refuses a plug-in built for another ABI version: before 1.0.0, host and plug-in must have exactly the same major and minor version. Each bus group also has a revision of its own; the details are in [Versions](docs/abi.md#versions).
+- Releases follow [Semantic Versioning](https://semver.org/). Each release declares its ABI version in `vehiqlabs_VCI_ABI_MAJOR` and `vehiqlabs_VCI_ABI_MINOR` of its header and names it in the changelog entry of the release. A release that changes the ABI raises the ABI version; a release that only adds to the SDK keeps it, and a patch release never changes it.
+- Before ABI 1.0 every minor ABI version may change the ABI. Release 1.0.0 of the SDK freezes it and declares ABI 1.0; from then on a new minor ABI version only adds to it.
+- vehiqlabs software refuses a plug-in built for another ABI version: before ABI 1.0, host and plug-in must declare exactly the same ABI major and minor version. Each bus group also has a revision of its own; the details are in [Versions](docs/abi.md#versions).
 - Every change is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

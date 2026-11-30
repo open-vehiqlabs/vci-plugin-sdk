@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(vehiqlabs_vci VERSION 0.1.0 LANGUAGES C)
+project(vehiqlabs_vci VERSION 0.2.0 LANGUAGES C)
 
 option(VEHIQLABS_VCI_SAMPLE "Build the sample plug-in" ${PROJECT_IS_TOP_LEVEL})
 option(VEHIQLABS_VCI_CPP_SAMPLE "Build the C++ sample plug-in and the tests of the C++ wrapper" ${PROJECT_IS_TOP_LEVEL})

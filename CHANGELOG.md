@@ -1,6 +1,16 @@
 # Changelog
 
-Every change to the SDK is listed here. Releases follow [Semantic Versioning](https://semver.org/); before 1.0.0 the ABI may change between minor versions.
+Every change to the SDK is listed here; versions and compatibility are in the README.
+
+## 0.2.0 - 2026-11-30
+
+Adds a C++ wrapper; ABI 0.1, unchanged, so plug-ins and hosts built with 0.1.0 work with this release.
+
+- `vehiqlabs_vci.hpp`, a header-only C++23 wrapper: a plug-in in C++ writes classes for its instance, devices and channels, and the wrapper fills the table from them. It checks when the plug-in compiles that the declared capabilities match the members of the classes, answers `UNSUPPORTED` for a function a module type lacks and turns every exception into `IO`.
+- A sample plug-in in C++23 in `sample/cpp/` that uses the wrapper: the two simulated devices of the C sample with CAN only.
+- Tests of the wrapper, run by CTest: one calls every function of a table, the others are plug-ins that must not compile.
+- The documentation of the wrapper.
+- The C sample fills its text fields without `strncpy` and links the C runtime statically with MSVC, so it builds with MSVC with warnings as errors; CI now builds it with MSVC as well.
 
 ## 0.1.0 - 2026-11-30
 
