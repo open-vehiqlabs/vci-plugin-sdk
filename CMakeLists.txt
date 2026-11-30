@@ -1,17 +1,70 @@
 cmake_minimum_required(VERSION 3.24)
 project(vehiqlabs_vci VERSION 0.1.0 LANGUAGES C)
 
-option(VEHIQLABS_VCI_SAMPLE "Build the sample plug-in" ON)
+option(VEHIQLABS_VCI_SAMPLE "Build the sample plug-in" ${PROJECT_IS_TOP_LEVEL})
+option(VEHIQLABS_VCI_CPP_SAMPLE "Build the C++ sample plug-in and the tests of the C++ wrapper" ${PROJECT_IS_TOP_LEVEL})
 
 add_library(vehiqlabs_vci INTERFACE)
 add_library(vehiqlabs::vci ALIAS vehiqlabs_vci)
 target_include_directories(vehiqlabs_vci INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
+if(VEHIQLABS_VCI_SAMPLE OR VEHIQLABS_VCI_CPP_SAMPLE)
+	find_package(Threads REQUIRED)
+endif()
+
+if(VEHIQLABS_VCI_CPP_SAMPLE)
+	enable_language(CXX)
+	enable_testing()
+
+	function(vehiqlabs_vci_cpp_target target)
+		set_target_properties(${target} PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden
+															 VISIBILITY_INLINES_HIDDEN ON MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+		if(MSVC)
+			target_compile_options(${target} PRIVATE /W4)
+		else()
+			target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
+		endif()
+		target_link_libraries(${target} PRIVATE vehiqlabs::vci $<$<NOT:$<BOOL:${WIN32}>>:Threads::Threads>)
+		target_link_options(${target} PRIVATE $<$<BOOL:${MINGW}>:-static>)
+	endfunction()
+
+	add_library(vehiqlabs_vci_cpp_sample MODULE sample/cpp/loopback.cpp)
+	set_target_properties(vehiqlabs_vci_cpp_sample PROPERTIES PREFIX "")
+	if(APPLE)
+		set_target_properties(vehiqlabs_vci_cpp_sample PROPERTIES SUFFIX ".dylib")
+	elseif(NOT WIN32)
+		target_link_options(vehiqlabs_vci_cpp_sample PRIVATE -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL)
+	endif()
+	vehiqlabs_vci_cpp_target(vehiqlabs_vci_cpp_sample)
+	if(WIN32)
+		target_sources(vehiqlabs_vci_cpp_sample PRIVATE sample/vehiqlabs_vci_sample.def)
+	endif()
+
+	add_executable(vehiqlabs_vci_wrapper_test tests/wrapper.cpp)
+	vehiqlabs_vci_cpp_target(vehiqlabs_vci_wrapper_test)
+	add_test(NAME vehiqlabs_vci_wrapper COMMAND vehiqlabs_vci_wrapper_test)
+
+	add_library(vehiqlabs_vci_rejected_none OBJECT tests/rejected.cpp)
+	vehiqlabs_vci_cpp_target(vehiqlabs_vci_rejected_none)
+	target_compile_definitions(vehiqlabs_vci_rejected_none PRIVATE REJECTED=0)
+	set(VEHIQLABS_VCI_REJECTED flush_missing flush_undeclared running_without_can bit_without_member member_without_bit text)
+	set(VEHIQLABS_VCI_REJECTED_BY "FLUSH needs flush" "FLUSH is not declared" "CAN_RUNNING needs CAN" "RESET is declared exactly" "RESET is declared exactly"
+								  "invalid_text_literal")
+	foreach(case RANGE 1 6)
+		math(EXPR at "${case} - 1")
+		list(GET VEHIQLABS_VCI_REJECTED ${at} name)
+		list(GET VEHIQLABS_VCI_REJECTED_BY ${at} message)
+		add_library(vehiqlabs_vci_rejected_${name} OBJECT EXCLUDE_FROM_ALL tests/rejected.cpp)
+		vehiqlabs_vci_cpp_target(vehiqlabs_vci_rejected_${name})
+		target_compile_definitions(vehiqlabs_vci_rejected_${name} PRIVATE REJECTED=${case})
+		add_test(NAME vehiqlabs_vci_rejected_${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target vehiqlabs_vci_rejected_${name} --config $<CONFIG>)
+		set_tests_properties(vehiqlabs_vci_rejected_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
+	endforeach()
+endif()
+
 if(NOT VEHIQLABS_VCI_SAMPLE)
 	return()
 endif()
-
-find_package(Threads REQUIRED)
 
 function(vehiqlabs_vci_sample_target target)
 	set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)

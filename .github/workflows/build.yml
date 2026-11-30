@@ -34,12 +34,20 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
-      - name: Build with the documented compiler command
-        run: cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
+      - name: Run the tests of the C++ wrapper
+        run: ctest --test-dir build --output-on-failure
+      - name: Build with the documented compiler commands
+        run: |
+          cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
+          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Werror -Iinclude sample/cpp/loopback.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
       - name: Check the exported entry
         run: |
           nm -D --defined-only build/vehiqlabs_vci_sample.so | grep -w vehiqlabs_vci_entry
           nm -D --defined-only example_vci.so | grep -w vehiqlabs_vci_entry
+          for plugin in build/vehiqlabs_vci_cpp_sample.so example_cpp_vci.so; do
+            exported=$(nm -D --defined-only "$plugin" | awk '{print $3}')
+            [ "$exported" = vehiqlabs_vci_entry ] || { echo "$plugin exports: $exported"; exit 1; }
+          done
 
   windows:
     runs-on: windows-2025
@@ -64,8 +72,33 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
+      - name: Run the tests of the C++ wrapper
+        run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
-        run: objdump -p build/vehiqlabs_vci_sample.dll | grep -w vehiqlabs_vci_entry
+        run: |
+          objdump -p build/vehiqlabs_vci_sample.dll | grep -w vehiqlabs_vci_entry
+          objdump -p build/vehiqlabs_vci_cpp_sample.dll | grep -w vehiqlabs_vci_entry
+
+  windows-msvc:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the C++ sample with MSVC
+        run: |
+          cmake -S . -B build -DVEHIQLABS_VCI_SAMPLE=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build --config Release
+      - name: Run the tests of the C++ wrapper
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Check the exported entry
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $exports = & $dumpbin /nologo /exports build\Release\vehiqlabs_vci_cpp_sample.dll
+          $exports
+          if (-not ($exports -match '^\s*1 number of names\s*$') -or -not ($exports -match '\svehiqlabs_vci_entry\s*$')) { exit 1 }
 
   macos:
     runs-on: macos-15
@@ -78,5 +111,9 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
+      - name: Run the tests of the C++ wrapper
+        run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
-        run: nm -gU build/vehiqlabs_vci_sample.dylib | grep -w _vehiqlabs_vci_entry
+        run: |
+          nm -gU build/vehiqlabs_vci_sample.dylib | grep -w _vehiqlabs_vci_entry
+          nm -gU build/vehiqlabs_vci_cpp_sample.dylib | grep -w _vehiqlabs_vci_entry
