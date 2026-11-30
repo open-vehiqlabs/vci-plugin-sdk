@@ -1,0 +1,4 @@
+vehiqlabs VCI plug-in SDK
+Copyright 2026 vehiqlabs
+
+Everything in this repository outside docs/, including the README, the changelog, the build files and the CI workflow, is licensed under the Apache License 2.0. The interface headers in include/ and the sample plug-in in sample/ also come with LICENSE and NOTICE files of their own. The documentation in docs/ is not licensed under the Apache License 2.0; its terms are in docs/LICENSE.
