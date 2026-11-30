@@ -1,0 +1,84 @@
+# The C++ wrapper
+
+`vehiqlabs_vci.hpp` lets a VCI maker write a plug-in in C++23. It is one header on top of `vehiqlabs_vci.h` and needs nothing else. The plug-in writes a class for its instance, one for its devices and one for the channels of each bus group it drives; the header fills the table of [the interface](abi.md) from them. The exported entry and every function of the table stay that C interface: no C++ type, name or exception crosses it, and every contract of [the interface](abi.md) and of the [bus groups](groups.md) holds unchanged.
+
+It needs C++23 with `std::expected`, and C++ exceptions: a build without them, such as with `-fno-exceptions`, is not supported. The CI of this repository builds it with GCC 13 on Ubuntu 24.04, the GCC of MSYS2 on Windows, the MSVC of the Visual Studio on the Windows Server 2025 runner and Apple clang on macOS 15. Clang before version 19 has `std::expected` only with libc++.
+
+## An example
+
+```cpp
+#include <vehiqlabs_vci.hpp>
+
+#include <vector>
+
+using vehiqlabs::vci::answer;
+using vehiqlabs::vci::opening;
+using vehiqlabs::vci::result;
+
+class Can {
+public:
+	result wait(std::uint64_t timeout_ns);
+	void wake();
+	result transmit(const vehiqlabs_vci_can_frame& frame, std::uint32_t& driver_status);
+	answer<std::size_t> receive(std::span<vehiqlabs_vci_can_event> events);
+};
+
+class Device {
+public:
+	result can_check(const vehiqlabs_vci_can_setup& setup) const;
+	opening<Can> can_open(const vehiqlabs_vci_can_setup& setup, vehiqlabs_vci_channel_info& info);
+};
+
+class Instance {
+public:
+	static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_CAN;
+
+	static opening<Instance> open(const vehiqlabs_vci_host& host, std::string_view config);
+	std::span<const vehiqlabs_vci_module_type> module_types() const;
+	answer<std::vector<vehiqlabs_vci_route>> module_routes(std::uint32_t type) const;
+	std::vector<vehiqlabs_vci_device_entry> devices() const;
+	opening<Device> device_open(std::uint64_t key, vehiqlabs_vci_device_info& info);
+};
+
+vehiqlabs_VCI_ENTRY(acme_entry)
+{
+	return vehiqlabs::vci::enter<Instance>(host, table);
+}
+```
+
+`sample/cpp/loopback.cpp` is a complete plug-in written this way: the two simulated devices of the C sample, wired to each other, with CAN only.
+
+## Members
+
+A member has the name of the function of the table it serves, without the prefix of the object it belongs to: `device_reset` is `reset()` of the device class, `channel_flush` is `flush()` of a channel class, `can_transmit` is `transmit()` and `can_set_timing` is `set_timing()` of the CAN channel class. The functions that read or check a setup or open a channel keep their group: `can_running()`, `can_check()`, `can_open()`, `uart_check()`, `uart_open()`, `j1850_check()`, `j1850_open()` and `ethernet_open()` of the device class and `ip_open()` of the Ethernet channel class. The channel class of a group is the class its open function returns; one class may serve several groups.
+
+- The instance class has `capabilities`, `open()`, `module_types()`, `module_routes()`, `devices()` and `device_open()`. Each entry calls `open()` with the host record and the configuration text and fills a new table; an instance that cannot exist twice answers `vehiqlabs_VCI_IN_USE` there.
+- Every channel class has `wait()` and `wake()`.
+- A member that returns a result code returns `result`, a code of the interface. A member that gives a value returns `answer<T>`, which is `std::expected<T, result>`; a member that opens an object returns `opening<T>`, an `answer` of a `std::unique_ptr<T>`. A listing returns a sized range of records, such as an array, a `std::span` or a `std::vector`, or an `answer` of one. A receive function writes into the `std::span` it is given and returns the number of events it wrote.
+- A sending member, `transmit()` or `send()`, gets the host's `driver_status` word as a reference that the header has set to 0, so the word is always written. `activation()` of the Ethernet channel class gets the value of `ethernet_activation` as a `bool`; a value above 1 is `vehiqlabs_VCI_INVALID` without a call.
+- Apart from `driver_status`, the header writes a record, a value, a count or a handle to the host only when the member answers `vehiqlabs_VCI_OK`, and it writes a listing as [listings](abi.md#listings) state.
+
+## Capabilities
+
+`capabilities` of the instance class is the `capabilities` field of the table. A bit with functions ([capabilities](abi.md#capabilities)) is declared exactly when the classes have the members of those functions, and anything else does not compile: a declared bit whose member is missing, a member whose bit is not declared, and a feature without its group. `FLUSH` concerns every channel: when it is declared, the channel class of each declared group has `flush()`, and with `ETHERNET` the IP socket class has it too. Only the functions of declared bits are in the table.
+
+A device class may have `std::uint64_t capabilities() const`, the capabilities of the device's module type. For a function whose bit that device lacks, the header answers `vehiqlabs_VCI_UNSUPPORTED` without calling the class, on the device and on its channels and sockets. Without the member, a device has every declared bit.
+
+## Handles, threads and failures
+
+- A handle is the object itself. A close function calls `close()` of the class when it has one and returns its result; in any case it then destroys the object, so its destructor releases the hardware. An open function that gives a null pointer answers `vehiqlabs_VCI_IO`.
+- The header calls the members on the threads the host uses for their functions ([threading](abi.md#threading)) and adds no lock and no state shared between calls; a class follows the same rules as a plug-in in C.
+- An exception that leaves a member becomes `vehiqlabs_VCI_IO`, because the interface defines no code of its own for a failure inside a plug-in and counts every value it does not define as `IO` ([results](abi.md#results)). An exception from `wake()` is dropped, because `channel_wake` returns nothing. A destructor does not throw.
+
+## Text fields
+
+`vehiqlabs::vci::text` holds the text of a 64-byte field of a record. It accepts 1 to 63 printable ASCII characters without the apostrophe: a string literal is checked when the plug-in compiles (`text{"Acme_Model"}`), and `text::of()` checks text at run time and gives no value for one that breaks the rule. `write()` fills a field with the text, its NUL and zeros after it. The firmware name, the one text that may be empty, stays all zero when it is empty.
+
+## Building
+
+The C++ sample builds with CMake as the target `vehiqlabs_vci_cpp_sample` (option `VEHIQLABS_VCI_CPP_SAMPLE`), together with the tests of the header that CTest runs: one calls every function of a table, the others are plug-ins that must not compile. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
+
+```
+c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/cpp/loopback.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+vehiqlabs-vci-check ./example_cpp_vci.so --partner 2
+```

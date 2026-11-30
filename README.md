@@ -2,7 +2,7 @@
 
 The vehiqlabs VCI plug-in SDK lets the maker of a vehicle communication interface (VCI) write a small driver, called a plug-in, so that the device works with vehiqlabs software. The plug-in drives the hardware; vehiqlabs software provides everything above it.
 
-A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function.
+A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function. For C++23 the SDK has a header-only wrapper.
 
 The documentation is in [`docs/`](docs/README.md) and on [vehiqlabs.com/sdk](https://vehiqlabs.com/sdk/).
 
@@ -11,24 +11,27 @@ The documentation is in [`docs/`](docs/README.md) and on [vehiqlabs.com/sdk](htt
 | Path | Content | Licence |
 | --- | --- | --- |
 | `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
+| `include/vehiqlabs_vci.hpp` | The header-only C++23 wrapper: a plug-in in C++ writes classes and the wrapper fills the table from them | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
 | `sample/` | A sample plug-in in C11: two simulated devices with a small pin multiplexer, CAN and a K-line | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
-| `docs/` | The SDK documentation: the interface, the bus groups, plug-in signatures and how the conformance kit checks a plug-in | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
-| `CMakeLists.txt` | The build of the sample plug-in | Apache-2.0 (`LICENSE`, `NOTICE`) |
+| `sample/cpp/` | A sample plug-in in C++23 that uses the wrapper: the same two simulated devices with CAN only | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
+| `tests/` | Tests of the C++ wrapper | Apache-2.0 (`LICENSE`, `NOTICE`) |
+| `docs/` | The SDK documentation: the interface, the bus groups, the C++ wrapper, plug-in signatures and how the conformance kit checks a plug-in | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
+| `CMakeLists.txt` | The build of the sample plug-ins and the tests | Apache-2.0 (`LICENSE`, `NOTICE`) |
 
 The conformance kit `vehiqlabs-vci-check`, which loads a plug-in and checks it against the interface, is not in this repository. It is free of charge for registered developers; see [the conformance kit](docs/check.md).
 
-## Building the sample
+## Building the samples
 
-With CMake 3.24 or later and a C11 compiler:
+With CMake 3.24 or later, a C11 compiler and, for the C++ sample, a C++23 compiler ([the C++ wrapper](docs/cpp.md) names them):
 
 ```
 cmake -S . -B build
 cmake --build build
 ```
 
-This builds the plug-in `vehiqlabs_vci_sample` (`.so`, `.dll` or `.dylib`) and the static library `vehiqlabs_vci_sample_static`. To use the interface from another CMake project, add this repository with `add_subdirectory` and link the target `vehiqlabs::vci`; set `VEHIQLABS_VCI_SAMPLE` to `OFF` to leave out the sample.
+This builds the plug-in `vehiqlabs_vci_sample` (`.so`, `.dll` or `.dylib`), the static library `vehiqlabs_vci_sample_static`, the C++ plug-in `vehiqlabs_vci_cpp_sample` and the tests of the C++ wrapper, which `ctest --test-dir build` runs; add `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` to treat warnings as errors, as the CI does. To use the interface from another CMake project, add this repository with `add_subdirectory` and link the target `vehiqlabs::vci`. The options `VEHIQLABS_VCI_SAMPLE` (the C sample) and `VEHIQLABS_VCI_CPP_SAMPLE` (the C++ sample and the tests) are on when this repository is the top-level project and off when it is added to another one.
 
-Without CMake, one compiler command is enough; see [Building the sample](docs/README.md#building-the-sample).
+Without CMake, one compiler command is enough; see [Building the sample](docs/README.md#building-the-sample) and, for the C++ sample, [the C++ wrapper](docs/cpp.md#building).
 
 ## Versions and compatibility
 

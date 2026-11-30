@@ -1,6 +1,6 @@
 # vehiqlabs VCI plug-in SDK
 
-This SDK lets the maker of a vehicle communication interface (VCI) write a driver, called a plug-in, that connects that hardware to vehiqlabs software. A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. Everything else is reached through a table of function pointers. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function.
+This SDK lets the maker of a vehicle communication interface (VCI) write a driver, called a plug-in, that connects that hardware to vehiqlabs software. A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. Everything else is reached through a table of function pointers. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function; for C++23 the SDK has a header-only wrapper.
 
 A plug-in drives hardware only: it opens devices, sets up the physical layer of a bus, moves frames, characters and datagrams with hardware timestamps, executes timed line patterns, switches pins and reports facts such as battery voltage. It knows nothing about the diagnostic protocols that run above it.
 
@@ -10,20 +10,21 @@ A maker whose device already has an SAE J2534 driver does not need to write a pl
 
 | Folder | Content | Licence |
 | --- | --- | --- |
-| `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
-| `sample/` | A sample plug-in in C11: two simulated devices with a small pin multiplexer, CAN and a K-line | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
+| `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes, and the C++ wrapper `vehiqlabs_vci.hpp` | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
+| `sample/` | A sample plug-in in C11: two simulated devices with a small pin multiplexer, CAN and a K-line; in `sample/cpp/` a sample plug-in in C++23 with the same two devices and CAN only | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
 | `docs/` | This documentation, published for anyone to read | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
 
 The conformance kit `vehiqlabs-vci-check` is not in this repository; see [Getting the kit](#getting-the-kit).
 
 - [The interface](abi.md): loading, versions, the table, records, ownership, threading, results, timestamps and pin routing.
 - [Bus groups](groups.md): the contract of each group of buses.
+- [The C++ wrapper](cpp.md): how a plug-in is written in C++23 with `vehiqlabs_vci.hpp`.
 - [Plug-in signatures](signature.md): how a released plug-in is signed.
 - [The conformance kit](check.md): how to run `vehiqlabs-vci-check` and what each check means.
 
 ## Getting the kit
 
-The conformance kit is free of charge for registered developers. A VCI maker registers as a developer and accepts the vehiqlabs developer agreement for VCI makers; the kit then comes as a built program through a private repository in the open-vehiqlabs GitHub organisation. The interface headers and the sample need no registration.
+The conformance kit is free of charge for registered developers. A VCI maker registers as a developer and accepts the vehiqlabs developer agreement for VCI makers; the kit then comes as a built program through a private repository in the open-vehiqlabs GitHub organisation. The interface headers and the samples need no registration.
 
 ## Status
 
@@ -44,3 +45,5 @@ Then run the kit on it with its second simulated device as partner:
 ```
 vehiqlabs-vci-check ./example_vci.so --partner 2
 ```
+
+The C++ sample builds as [the C++ wrapper](cpp.md#building) describes.
