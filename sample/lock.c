@@ -1,32 +1,32 @@
-#include "sample.h"
+#include "example_vci.h"
 
 #if defined(_WIN32)
 
 #include <windows.h>
 
-static SRWLOCK sample_guard = SRWLOCK_INIT;
-static CONDITION_VARIABLE sample_changed = CONDITION_VARIABLE_INIT;
+static SRWLOCK example_guard = SRWLOCK_INIT;
+static CONDITION_VARIABLE example_changed = CONDITION_VARIABLE_INIT;
 
-void sample_lock(void)
+void example_lock(void)
 {
-	AcquireSRWLockExclusive(&sample_guard);
+	AcquireSRWLockExclusive(&example_guard);
 }
 
-void sample_unlock(void)
+void example_unlock(void)
 {
-	ReleaseSRWLockExclusive(&sample_guard);
+	ReleaseSRWLockExclusive(&example_guard);
 }
 
-void sample_notify(void)
+void example_notify(void)
 {
-	WakeAllConditionVariable(&sample_changed);
+	WakeAllConditionVariable(&example_changed);
 }
 
-void sample_wait(uint64_t timeout_ns)
+void example_wait(uint64_t timeout_ns)
 {
 	const uint64_t milliseconds = timeout_ns / 1000000u + (timeout_ns % 1000000u != 0);
 	const DWORD limit = timeout_ns == vehiqlabs_VCI_WAIT_FOREVER || milliseconds >= INFINITE ? INFINITE : (DWORD)milliseconds;
-	(void)SleepConditionVariableSRW(&sample_changed, &sample_guard, limit, 0);
+	(void)SleepConditionVariableSRW(&example_changed, &example_guard, limit, 0);
 }
 
 #else
@@ -34,25 +34,25 @@ void sample_wait(uint64_t timeout_ns)
 #include <pthread.h>
 #include <time.h>
 
-static pthread_mutex_t sample_guard = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t sample_changed = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t example_guard = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t example_changed = PTHREAD_COND_INITIALIZER;
 
-void sample_lock(void)
+void example_lock(void)
 {
-	(void)pthread_mutex_lock(&sample_guard);
+	(void)pthread_mutex_lock(&example_guard);
 }
 
-void sample_unlock(void)
+void example_unlock(void)
 {
-	(void)pthread_mutex_unlock(&sample_guard);
+	(void)pthread_mutex_unlock(&example_guard);
 }
 
-void sample_notify(void)
+void example_notify(void)
 {
-	(void)pthread_cond_broadcast(&sample_changed);
+	(void)pthread_cond_broadcast(&example_changed);
 }
 
-void sample_wait(uint64_t timeout_ns)
+void example_wait(uint64_t timeout_ns)
 {
 	struct timespec deadline = {0, 0};
 	(void)timespec_get(&deadline, TIME_UTC);
@@ -61,7 +61,7 @@ void sample_wait(uint64_t timeout_ns)
 	const uint64_t nanoseconds = (uint64_t)deadline.tv_nsec + limit % 1000000000u;
 	deadline.tv_sec += (time_t)(limit / 1000000000u + nanoseconds / 1000000000u);
 	deadline.tv_nsec = (long)(nanoseconds % 1000000000u);
-	(void)pthread_cond_timedwait(&sample_changed, &sample_guard, &deadline);
+	(void)pthread_cond_timedwait(&example_changed, &example_guard, &deadline);
 }
 
 #endif

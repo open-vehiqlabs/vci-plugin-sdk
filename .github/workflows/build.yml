@@ -35,13 +35,13 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Build with the documented compiler commands
         run: |
-          cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
-          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Werror -Iinclude sample/cpp/loopback.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+          cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
+          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/cpp/example_cpp_vci.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
       - name: Check the exported entry
         run: |
-          nm -D --defined-only build/vehiqlabs_vci_sample.so | grep -w vehiqlabs_vci_entry
+          nm -D --defined-only build/example_vci.so | grep -w vehiqlabs_vci_entry
           nm -D --defined-only example_vci.so | grep -w vehiqlabs_vci_entry
-          for plugin in build/vehiqlabs_vci_cpp_sample.so example_cpp_vci.so; do
+          for plugin in build/example_cpp_vci.so example_cpp_vci.so; do
             exported=$(nm -D --defined-only "$plugin" | awk '{print $3}')
             [ "$exported" = vehiqlabs_vci_entry ] || { echo "$plugin exports: $exported"; exit 1; }
           done
@@ -73,8 +73,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
         run: |
-          objdump -p build/vehiqlabs_vci_sample.dll | grep -w vehiqlabs_vci_entry
-          objdump -p build/vehiqlabs_vci_cpp_sample.dll | grep -w vehiqlabs_vci_entry
+          objdump -p build/example_vci.dll | grep -w vehiqlabs_vci_entry
+          objdump -p build/example_cpp_vci.dll | grep -w vehiqlabs_vci_entry
 
   windows-msvc:
     runs-on: windows-2025
@@ -93,7 +93,7 @@ jobs:
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
-          foreach ($plugin in 'vehiqlabs_vci_sample', 'vehiqlabs_vci_cpp_sample') {
+          foreach ($plugin in 'example_vci', 'example_cpp_vci') {
             $exports = & $dumpbin /nologo /exports "build\Release\$plugin.dll"
             $exports
             if (-not ($exports -match '^\s*1 number of names\s*$') -or -not ($exports -match '\svehiqlabs_vci_entry\s*$')) { exit 1 }
@@ -117,5 +117,5 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
         run: |
-          nm -gU build/vehiqlabs_vci_sample.dylib | grep -w _vehiqlabs_vci_entry
-          nm -gU build/vehiqlabs_vci_cpp_sample.dylib | grep -w _vehiqlabs_vci_entry
+          nm -gU build/example_vci.dylib | grep -w _vehiqlabs_vci_entry
+          nm -gU build/example_cpp_vci.dylib | grep -w _vehiqlabs_vci_entry

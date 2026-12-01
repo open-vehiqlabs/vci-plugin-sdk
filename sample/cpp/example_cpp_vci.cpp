@@ -321,7 +321,7 @@ namespace {
 	};
 }
 
-vehiqlabs_VCI_ENTRY(vehiqlabs_vci_cpp_sample_entry)
+vehiqlabs_VCI_ENTRY(example_cpp_vci_entry)
 {
 	return vehiqlabs::vci::enter<Instance>(host, table);
 }

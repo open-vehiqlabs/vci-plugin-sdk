@@ -1,8 +1,8 @@
-#include "sample.h"
+#include "example_vci.h"
 
 #include <stddef.h>
 
-int sample_is_zero(const void* bytes, uint32_t size)
+int example_is_zero(const void* bytes, uint32_t size)
 {
 	const uint8_t* const begin = bytes;
 	for (uint32_t index = 0; index < size; ++index)
@@ -11,13 +11,13 @@ int sample_is_zero(const void* bytes, uint32_t size)
 	return 1;
 }
 
-struct vehiqlabs_vci_channel* sample_peer(const struct vehiqlabs_vci_channel* channel)
+struct vehiqlabs_vci_channel* example_peer(const struct vehiqlabs_vci_channel* channel)
 {
-	const uint32_t other = channel->device == &sample_instance.devices[0] ? 1u : 0u;
-	return &sample_instance.devices[other].channels[channel->controller];
+	const uint32_t other = channel->device == &example_instance.devices[0] ? 1u : 0u;
+	return &example_instance.devices[other].channels[channel->controller];
 }
 
-int32_t sample_claim(struct vehiqlabs_vci_channel* channel)
+int32_t example_claim(struct vehiqlabs_vci_channel* channel)
 {
 	if (channel->is_open)
 		return vehiqlabs_VCI_CONFLICT;
@@ -30,49 +30,49 @@ int32_t sample_claim(struct vehiqlabs_vci_channel* channel)
 	return vehiqlabs_VCI_OK;
 }
 
-int sample_push(struct vehiqlabs_vci_channel* channel, const sample_event* event)
+int example_push(struct vehiqlabs_vci_channel* channel, const example_event* event)
 {
-	if (channel->count == SAMPLE_QUEUE) {
+	if (channel->count == EXAMPLE_QUEUE) {
 		channel->is_overrun = 1;
 		return 0;
 	}
-	channel->events[(channel->head + channel->count) % SAMPLE_QUEUE] = *event;
+	channel->events[(channel->head + channel->count) % EXAMPLE_QUEUE] = *event;
 	++channel->count;
 	return 1;
 }
 
-void sample_close_channel(struct vehiqlabs_vci_channel* channel)
+void example_close_channel(struct vehiqlabs_vci_channel* channel)
 {
 	channel->is_open = 0;
 	channel->count = 0;
 	channel->is_overrun = 0;
-	sample_notify();
+	example_notify();
 }
 
 static int32_t vehiqlabs_VCI_CALL channel_close(vehiqlabs_vci_channel* channel)
 {
-	sample_lock();
-	sample_close_channel(channel);
-	sample_unlock();
+	example_lock();
+	example_close_channel(channel);
+	example_unlock();
 	return vehiqlabs_VCI_OK;
 }
 
 static int32_t vehiqlabs_VCI_CALL channel_wait(vehiqlabs_vci_channel* channel, uint64_t timeout_ns)
 {
-	sample_lock();
+	example_lock();
 	if (channel->count == 0 && !channel->is_overrun && !channel->is_woken && timeout_ns > 0)
-		sample_wait(timeout_ns);
+		example_wait(timeout_ns);
 	channel->is_woken = 0;
-	sample_unlock();
+	example_unlock();
 	return vehiqlabs_VCI_OK;
 }
 
 static void vehiqlabs_VCI_CALL channel_wake(vehiqlabs_vci_channel* channel)
 {
-	sample_lock();
+	example_lock();
 	channel->is_woken = 1;
-	sample_notify();
-	sample_unlock();
+	example_notify();
+	example_unlock();
 }
 
 static int32_t vehiqlabs_VCI_CALL channel_flush(vehiqlabs_vci_channel* channel)
@@ -81,7 +81,7 @@ static int32_t vehiqlabs_VCI_CALL channel_flush(vehiqlabs_vci_channel* channel)
 	return vehiqlabs_VCI_OK;
 }
 
-void sample_fill_channels(vehiqlabs_vci_table* table)
+void example_fill_channels(vehiqlabs_vci_table* table)
 {
 	table->channel_close = channel_close;
 	table->channel_wait = channel_wait;
