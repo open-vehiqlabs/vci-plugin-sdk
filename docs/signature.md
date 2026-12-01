@@ -4,7 +4,7 @@ Production vehiqlabs software runs only plug-ins that vehiqlabs has signed. A ma
 
 ## The signature file
 
-The signature is a file named after the plug-in with `.sig` appended: `acme_vci.dll` comes with `acme_vci.dll.sig`. Place it beside the plug-in, in the same folder, and ship both together.
+The signature is a file named after the plug-in with `.sig` appended: `example_vci.dll` comes with `example_vci.dll.sig`. Place it beside the plug-in, in the same folder, and ship both together.
 
 ## After signing
 

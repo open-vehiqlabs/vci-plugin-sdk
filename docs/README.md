@@ -6,17 +6,9 @@ A plug-in drives hardware only: it opens devices, sets up the physical layer of 
 
 A maker whose device already has an SAE J2534 driver does not need to write a plug-in: vehiqlabs can test and sign that driver for its maker instead, with the same signature and the same checks before loading as a plug-in, and it then runs with vehiqlabs software under the same maker terms.
 
-## What is here
+The files of the SDK and their licences are listed in [the README of the repository](../README.md#what-is-here). The conformance kit `vehiqlabs-vci-check` is not in this repository; see [Getting the kit](#getting-the-kit).
 
-| Folder | Content | Licence |
-| --- | --- | --- |
-| `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes, and the C++ wrapper `vehiqlabs_vci.hpp` | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
-| `sample/` | A sample plug-in in C11: two simulated devices with a small pin multiplexer, CAN and a K-line; in `sample/cpp/` a sample plug-in in C++23 with the same two devices and CAN only | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
-| `docs/` | This documentation, published for anyone to read | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
-
-The conformance kit `vehiqlabs-vci-check` is not in this repository; see [Getting the kit](#getting-the-kit).
-
-- [The interface](abi.md): loading, versions, the table, records, ownership, threading, results, timestamps and pin routing.
+- [The interface](abi.md): loading, versions, names, the table, records, ownership, threading, results, timestamps and pin routing.
 - [Bus groups](groups.md): the contract of each group of buses.
 - [The C++ wrapper](cpp.md): how a plug-in is written in C++23 with `vehiqlabs_vci.hpp`.
 - [Plug-in signatures](signature.md): how a released plug-in is signed.
@@ -26,19 +18,17 @@ The conformance kit `vehiqlabs-vci-check` is not in this repository; see [Gettin
 
 The conformance kit is free of charge for registered developers. A VCI maker registers as a developer and accepts the vehiqlabs developer agreement for VCI makers; the kit then comes as a built program through a private repository in the open-vehiqlabs GitHub organisation. The interface headers and the samples need no registration.
 
-## Status
+## The C sample
 
-The version of the SDK carries its state; the compatibility policy is in [Versions](abi.md#versions) and the root README.
+`sample/` holds a plug-in in C11, `example_vci`. It simulates two devices wired to each other, each with a small pin multiplexer: one CAN controller with two routes on the vehicle connector and one K-line controller. The two devices are of two module types: `Example_Loopback` has every capability of the sample, and `Example_Loopback_Basic` lacks `vehiqlabs_VCI_CAP_IDENTITY`, `vehiqlabs_VCI_CAP_CAN_RETIME` and `vehiqlabs_VCI_CAP_UART_RETIME`, so its functions for them answer `vehiqlabs_VCI_UNSUPPORTED`.
 
-## Building the sample
-
-The sample needs only a C11 compiler and the `include/` folder. On Linux or macOS:
+It needs only a C11 compiler and the `include/` folder. On Linux or macOS:
 
 ```
 cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/*.c -o example_vci.so -lpthread
 ```
 
-On Windows with MinGW-w64 add `sample/vehiqlabs_vci_sample.def` and link statically; with MSVC compile the same files as C11 with `/std:c11`, link the C runtime statically with `/MT` and add the `.def` file. For a static build, as on iOS, define `vehiqlabs_VCI_STATIC`: the entry function then has the name given to `vehiqlabs_VCI_ENTRY` instead of `vehiqlabs_vci_entry`, so several plug-ins can be linked into one program. Name every other external symbol of a static plug-in with a prefix of its own.
+On Windows with MinGW-w64 add `sample/exports.def` and link statically; with MSVC compile the same files as C11 with `/std:c11`, link the C runtime statically with `/MT` and add the `.def` file. For a static build, as on iOS, define `vehiqlabs_VCI_STATIC`: the entry function then has the name given to `vehiqlabs_VCI_ENTRY`, here `example_vci_entry`, instead of `vehiqlabs_vci_entry`, so several plug-ins can be linked into one program. Name every other external symbol of a static plug-in with a prefix of its own, as the sample does with `example_`.
 
 Then run the kit on it with its second simulated device as partner:
 
