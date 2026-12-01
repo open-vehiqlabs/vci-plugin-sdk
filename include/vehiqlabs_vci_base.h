@@ -82,68 +82,12 @@
 #define vehiqlabs_VCI_VEHICLE_PINS 16u
 #define vehiqlabs_VCI_DEVICE_PINS 64u
 
-#define vehiqlabs_VCI_SUPPLY_12_V 0x1u
-#define vehiqlabs_VCI_SUPPLY_24_V 0x2u
-
-#define vehiqlabs_VCI_PIN_CAN_HIGH 1u
-#define vehiqlabs_VCI_PIN_CAN_LOW 2u
-#define vehiqlabs_VCI_PIN_SINGLE_WIRE 3u
-#define vehiqlabs_VCI_PIN_K 4u
-#define vehiqlabs_VCI_PIN_L 5u
-#define vehiqlabs_VCI_PIN_UART_A 6u
-#define vehiqlabs_VCI_PIN_UART_B 7u
-#define vehiqlabs_VCI_PIN_SCI_TRANSMIT 8u
-#define vehiqlabs_VCI_PIN_SCI_RECEIVE 9u
-#define vehiqlabs_VCI_PIN_J1850_PLUS 10u
-#define vehiqlabs_VCI_PIN_J1850_MINUS 11u
-#define vehiqlabs_VCI_PIN_RX_PLUS 12u
-#define vehiqlabs_VCI_PIN_RX_MINUS 13u
-#define vehiqlabs_VCI_PIN_TX_PLUS 14u
-#define vehiqlabs_VCI_PIN_TX_MINUS 15u
-
-#define vehiqlabs_VCI_TEXT_SIZE 64u
-#define vehiqlabs_VCI_CONFIG_SIZE 4096u
-#define vehiqlabs_VCI_ROUTE_PINS 6u
-#define vehiqlabs_VCI_WAIT_FOREVER UINT64_MAX
-
-#define vehiqlabs_VCI_DEVICE_AVAILABLE 0x1u
-#define vehiqlabs_VCI_DEVICE_CABLE 0x2u
-
-#define vehiqlabs_VCI_IGNITION_OFF 0u
-#define vehiqlabs_VCI_IGNITION_ON 1u
-
-#define vehiqlabs_VCI_PROGRAMMING_OFF 0u
-#define vehiqlabs_VCI_PROGRAMMING_VOLTAGE 1u
-#define vehiqlabs_VCI_PROGRAMMING_GROUND 2u
-
-#define vehiqlabs_VCI_IDENTITY_SECURE_ELEMENT 0x1u
-#define vehiqlabs_VCI_KEY_NONE 0u
-#define vehiqlabs_VCI_KEY_ECDSA_P256 1u
-#define vehiqlabs_VCI_SIGN_CONTEXT "vehiqlabs VCI challenge 1"
-
-#define vehiqlabs_VCI_CHANNEL_ECHO 0x1u
-#define vehiqlabs_VCI_CHANNEL_FD 0x2u
-
-#define vehiqlabs_VCI_TIME_NONE 0u
-#define vehiqlabs_VCI_TIME_DRIVER 1u
-#define vehiqlabs_VCI_TIME_HARDWARE 2u
-
-#define vehiqlabs_VCI_EVENT_TIMESTAMP 0x1u
+#define vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP 0x1u
 
 #define vehiqlabs_VCI_EVENT_FRAME 1u
 #define vehiqlabs_VCI_EVENT_ECHO 2u
 #define vehiqlabs_VCI_EVENT_FAULT 3u
-#define vehiqlabs_VCI_EVENT_LINE 4u
-#define vehiqlabs_VCI_EVENT_BYTE 5u
-#define vehiqlabs_VCI_EVENT_START 6u
-#define vehiqlabs_VCI_EVENT_DONE 7u
 #define vehiqlabs_VCI_EVENT_BREAK 8u
-#define vehiqlabs_VCI_EVENT_BAUD 9u
-#define vehiqlabs_VCI_EVENT_DATA 10u
-#define vehiqlabs_VCI_EVENT_CONNECTED 11u
-#define vehiqlabs_VCI_EVENT_CLOSED 12u
-#define vehiqlabs_VCI_EVENT_LINK 13u
-#define vehiqlabs_VCI_EVENT_ADDRESS 14u
 
 #define vehiqlabs_VCI_FAULT_BUS 1u
 #define vehiqlabs_VCI_FAULT_TRANSMISSION 2u

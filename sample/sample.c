@@ -104,7 +104,7 @@ static int32_t vehiqlabs_VCI_CALL devices(vehiqlabs_vci_instance* instance, vehi
 	for (uint32_t index = 0; index < SAMPLE_DEVICES && index < capacity; ++index) {
 		memset(&entries[index], 0, sizeof entries[index]);
 		entries[index].key = instance->devices[index].key;
-		entries[index].flags = vehiqlabs_VCI_DEVICE_AVAILABLE;
+		entries[index].flags = vehiqlabs_VCI_DEVICE_FLAG_AVAILABLE;
 		copy_text(entries[index].module_type, "Example_Loopback");
 		copy_text(entries[index].name, names[index]);
 	}

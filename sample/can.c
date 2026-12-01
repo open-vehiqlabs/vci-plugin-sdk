@@ -15,24 +15,24 @@ static int32_t timing_check(const vehiqlabs_vci_can_timing* timing, uint32_t low
 
 static int is_physical(const vehiqlabs_vci_can_setup* setup)
 {
-	const int is_fd = (setup->flags & vehiqlabs_VCI_SETUP_FD) != 0;
-	const int is_compensated = setup->delay_compensation != vehiqlabs_VCI_DELAY_COMPENSATION_OFF;
-	return setup->termination >= vehiqlabs_VCI_TERMINATION_NONE && setup->termination <= vehiqlabs_VCI_TERMINATION_120_OHM &&
-		   setup->delay_compensation <= vehiqlabs_VCI_DELAY_COMPENSATION_FIXED &&
+	const int is_fd = (setup->flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0;
+	const int is_compensated = setup->delay_compensation != vehiqlabs_VCI_CAN_DELAY_COMPENSATION_OFF;
+	return setup->termination >= vehiqlabs_VCI_CAN_TERMINATION_NONE && setup->termination <= vehiqlabs_VCI_CAN_TERMINATION_120_OHM &&
+		   setup->delay_compensation <= vehiqlabs_VCI_CAN_DELAY_COMPENSATION_FIXED &&
 		   (is_compensated ? is_fd && setup->delay_offset_ns != 0 : setup->delay_offset_ns == 0);
 }
 
 static int32_t vehiqlabs_VCI_CALL can_check(vehiqlabs_vci_device* device, const vehiqlabs_vci_can_setup* setup)
 {
 	(void)device;
-	const uint32_t known = vehiqlabs_VCI_SETUP_LISTEN_ONLY | vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR | vehiqlabs_VCI_SETUP_ONE_SHOT | vehiqlabs_VCI_SETUP_FD;
+	const uint32_t known = vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR | vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_FD;
 	if ((setup->flags & ~known) != 0 || !sample_is_zero(setup->reserved, sizeof setup->reserved) || !is_physical(setup) ||
 		!sample_is_routed(setup->bus, setup->connector, setup->pin_high, setup->pin_low))
 		return vehiqlabs_VCI_INVALID;
 	const int32_t nominal = timing_check(&setup->nominal, SAMPLE_CAN_LOWEST, SAMPLE_CAN_HIGHEST);
 	if (nominal != vehiqlabs_VCI_OK)
 		return nominal;
-	if ((setup->flags & vehiqlabs_VCI_SETUP_FD) != 0)
+	if ((setup->flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0)
 		return timing_check(&setup->data, setup->nominal.bit_rate, SAMPLE_CAN_DATA_HIGHEST);
 	return sample_is_zero(&setup->data, sizeof setup->data) ? vehiqlabs_VCI_OK : vehiqlabs_VCI_INVALID;
 }
@@ -50,9 +50,9 @@ static int32_t vehiqlabs_VCI_CALL can_open(vehiqlabs_vci_device* device, const v
 		own->can = *setup;
 		*channel = own;
 		memset(info, 0, sizeof *info);
-		info->flags = vehiqlabs_VCI_CHANNEL_ECHO | ((setup->flags & vehiqlabs_VCI_SETUP_FD) != 0 ? vehiqlabs_VCI_CHANNEL_FD : 0u);
+		info->flags = vehiqlabs_VCI_CHANNEL_FLAG_ECHO | ((setup->flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0 ? vehiqlabs_VCI_CAN_CHANNEL_FLAG_FD : 0u);
 		info->time_source = vehiqlabs_VCI_TIME_HARDWARE;
-		info->time_resolution = 1000;
+		info->time_resolution_ns = 1000;
 	}
 	sample_unlock();
 	return result;
@@ -60,13 +60,13 @@ static int32_t vehiqlabs_VCI_CALL can_open(vehiqlabs_vci_device* device, const v
 
 static int32_t frame_check(const struct vehiqlabs_vci_channel* channel, const vehiqlabs_vci_can_frame* frame)
 {
-	const uint32_t known = vehiqlabs_VCI_FRAME_EXTENDED | vehiqlabs_VCI_FRAME_FD | vehiqlabs_VCI_FRAME_BIT_RATE_SWITCH;
-	const uint32_t highest = (frame->flags & vehiqlabs_VCI_FRAME_EXTENDED) != 0 ? 0x1FFFFFFFu : 0x7FFu;
+	const uint32_t known = vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED | vehiqlabs_VCI_CAN_FRAME_FLAG_FD | vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH;
+	const uint32_t highest = (frame->flags & vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED) != 0 ? 0x1FFFFFFFu : 0x7FFu;
 	if ((frame->flags & ~known) != 0 || frame->reserved != 0 || frame->id > highest)
 		return vehiqlabs_VCI_INVALID;
-	if ((frame->flags & vehiqlabs_VCI_FRAME_FD) == 0)
-		return frame->length <= 8 && (frame->flags & vehiqlabs_VCI_FRAME_BIT_RATE_SWITCH) == 0 ? vehiqlabs_VCI_OK : vehiqlabs_VCI_INVALID;
-	if ((channel->can.flags & vehiqlabs_VCI_SETUP_FD) == 0)
+	if ((frame->flags & vehiqlabs_VCI_CAN_FRAME_FLAG_FD) == 0)
+		return frame->length <= 8 && (frame->flags & vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH) == 0 ? vehiqlabs_VCI_OK : vehiqlabs_VCI_INVALID;
+	if ((channel->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) == 0)
 		return vehiqlabs_VCI_UNSUPPORTED;
 	int is_length = frame->length <= 8;
 	for (size_t index = 0; index < sizeof fd_lengths / sizeof fd_lengths[0]; ++index)
@@ -78,9 +78,9 @@ static sample_event event_of(uint32_t kind, uint32_t code, const vehiqlabs_vci_c
 {
 	sample_event event;
 	memset(&event, 0, sizeof event);
-	event.can.timestamp = sample_instance.clock;
+	event.can.timestamp_ns = sample_instance.clock;
 	event.can.kind = kind;
-	event.can.flags = vehiqlabs_VCI_EVENT_TIMESTAMP;
+	event.can.flags = vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP;
 	event.can.code = code;
 	if (frame != NULL)
 		event.can.frame = *frame;
@@ -93,7 +93,7 @@ static void deliver(struct vehiqlabs_vci_channel* sender, const vehiqlabs_vci_ca
 	sample_instance.clock += (uint64_t)bits * 1000000000u / sender->can.nominal.bit_rate;
 	struct vehiqlabs_vci_channel* const other = sample_peer(sender);
 	const int hears = other->is_open && other->can.pin_high == sender->can.pin_high && other->can.nominal.bit_rate == sender->can.nominal.bit_rate;
-	const int acknowledges = hears && (other->can.flags & vehiqlabs_VCI_SETUP_LISTEN_ONLY) == 0;
+	const int acknowledges = hears && (other->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) == 0;
 	if (acknowledges) {
 		const sample_event received = event_of(vehiqlabs_VCI_EVENT_FRAME, 0, frame);
 		const sample_event echo = event_of(vehiqlabs_VCI_EVENT_ECHO, 0, frame);
@@ -105,10 +105,10 @@ static void deliver(struct vehiqlabs_vci_channel* sender, const vehiqlabs_vci_ca
 		const sample_event given_up = event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, frame);
 		if (hears)
 			(void)sample_push(other, &bus);
-		if ((sender->can.flags & (vehiqlabs_VCI_SETUP_ONE_SHOT | vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR)) == 0)
+		if ((sender->can.flags & (vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR)) == 0)
 			(void)sample_push(sender, &bus);
 		(void)sample_push(sender, &given_up);
-		sender->is_stopped = (sender->can.flags & vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR) != 0;
+		sender->is_stopped = (sender->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR) != 0;
 	}
 	sample_notify();
 }
@@ -121,7 +121,7 @@ static int32_t vehiqlabs_VCI_CALL can_transmit(vehiqlabs_vci_channel* channel, c
 		return checked;
 	sample_lock();
 	int32_t result = vehiqlabs_VCI_OK;
-	if ((channel->can.flags & vehiqlabs_VCI_SETUP_LISTEN_ONLY) != 0)
+	if ((channel->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) != 0)
 		result = vehiqlabs_VCI_INVALID;
 	else if (channel->is_stopped)
 		result = vehiqlabs_VCI_IO;
@@ -154,7 +154,7 @@ static int32_t vehiqlabs_VCI_CALL can_receive(vehiqlabs_vci_channel* channel, ve
 
 static int32_t data_check(const struct vehiqlabs_vci_channel* channel, const vehiqlabs_vci_can_timing* data, uint32_t nominal_rate)
 {
-	if ((channel->can.flags & vehiqlabs_VCI_SETUP_FD) != 0)
+	if ((channel->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0)
 		return timing_check(data, nominal_rate, SAMPLE_CAN_DATA_HIGHEST);
 	return sample_is_zero(data, sizeof *data) ? vehiqlabs_VCI_OK : vehiqlabs_VCI_INVALID;
 }

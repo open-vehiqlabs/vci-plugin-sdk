@@ -132,15 +132,15 @@ namespace {
 
 		answer<vehiqlabs_vci_ethernet_state> state()
 		{
-			return vehiqlabs_vci_ethernet_state{.flags = vehiqlabs_VCI_ETHERNET_LINK_UP, .reserved = {}};
+			return vehiqlabs_vci_ethernet_state{.flags = vehiqlabs_VCI_ETHERNET_STATE_FLAG_LINK_UP, .reserved = {}};
 		}
 
 		std::vector<vehiqlabs_vci_interface_address> addresses()
 		{
-			return {vehiqlabs_vci_interface_address{.family = vehiqlabs_VCI_FAMILY_IPV4, .prefix = 24, .reserved = {}, .bytes = {192, 168, 0, 2}}};
+			return {vehiqlabs_vci_interface_address{.family = vehiqlabs_VCI_IP_FAMILY_IPV4, .prefix = 24, .reserved = {}, .bytes = {192, 168, 0, 2}}};
 		}
 
-		result activation(bool is_active)
+		result set_activation(bool is_active)
 		{
 			return is_active ? vehiqlabs_VCI_OK : vehiqlabs_VCI_IO;
 		}
@@ -227,7 +227,7 @@ namespace {
 
 		opening<Line> can_open(const vehiqlabs_vci_can_setup&, vehiqlabs_vci_channel_info& info)
 		{
-			info.flags = vehiqlabs_VCI_CHANNEL_ECHO;
+			info.flags = vehiqlabs_VCI_CHANNEL_FLAG_ECHO;
 			return std::make_unique<Line>();
 		}
 
@@ -486,7 +486,7 @@ namespace {
 		vehiqlabs_vci_channel_info info{};
 		vehiqlabs_vci_can_setup setup{};
 		setup.nominal.bit_rate = 500000;
-		expect(table.can_open(first, &setup, &can, &info) == vehiqlabs_VCI_OK && can != nullptr && info.flags == vehiqlabs_VCI_CHANNEL_ECHO,
+		expect(table.can_open(first, &setup, &can, &info) == vehiqlabs_VCI_OK && can != nullptr && info.flags == vehiqlabs_VCI_CHANNEL_FLAG_ECHO,
 			   "a CAN channel opens");
 		vehiqlabs_vci_can_frame frame{};
 		std::uint32_t status = 0;
@@ -539,13 +539,13 @@ namespace {
 		const vehiqlabs_vci_ethernet_setup ethernet_setup{};
 		expect(table.ethernet_open(first, &ethernet_setup, &ethernet, &info) == vehiqlabs_VCI_OK, "an Ethernet channel opens");
 		vehiqlabs_vci_ethernet_state state{};
-		expect(table.ethernet_state(ethernet, &state) == vehiqlabs_VCI_OK && state.flags == vehiqlabs_VCI_ETHERNET_LINK_UP, "the Ethernet state");
+		expect(table.ethernet_state(ethernet, &state) == vehiqlabs_VCI_OK && state.flags == vehiqlabs_VCI_ETHERNET_STATE_FLAG_LINK_UP, "the Ethernet state");
 		std::array<vehiqlabs_vci_interface_address, 1> addresses{};
 		expect(table.ethernet_addresses(ethernet, addresses.data(), 1, &count) == vehiqlabs_VCI_OK && count == 1 && addresses[0].prefix == 24,
 			   "the addresses are listed");
-		expect(table.ethernet_activation(ethernet, 2) == vehiqlabs_VCI_INVALID, "an unknown activation value is invalid");
-		expect(table.ethernet_activation(ethernet, 0) == vehiqlabs_VCI_IO, "the activation is passed as false");
-		expect(table.ethernet_activation(ethernet, 1) == vehiqlabs_VCI_OK, "the activation is passed as true");
+		expect(table.set_ethernet_activation(ethernet, 2) == vehiqlabs_VCI_INVALID, "an unknown activation value is invalid");
+		expect(table.set_ethernet_activation(ethernet, 0) == vehiqlabs_VCI_IO, "the activation is passed as false");
+		expect(table.set_ethernet_activation(ethernet, 1) == vehiqlabs_VCI_OK, "the activation is passed as true");
 		vehiqlabs_vci_ip_setup ip_setup{};
 		vehiqlabs_vci_channel* socket = nullptr;
 		ip_setup.local_port = 1;

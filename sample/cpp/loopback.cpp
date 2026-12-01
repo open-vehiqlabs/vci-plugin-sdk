@@ -43,13 +43,13 @@ namespace {
 	result setup_check(const vehiqlabs_vci_can_setup& setup) noexcept
 	{
 		constexpr std::uint32_t known =
-			vehiqlabs_VCI_SETUP_LISTEN_ONLY | vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR | vehiqlabs_VCI_SETUP_ONE_SHOT | vehiqlabs_VCI_SETUP_FD;
-		const bool is_fd = (setup.flags & vehiqlabs_VCI_SETUP_FD) != 0;
-		const bool is_compensated = setup.delay_compensation != vehiqlabs_VCI_DELAY_COMPENSATION_OFF;
+			vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR | vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_FD;
+		const bool is_fd = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0;
+		const bool is_compensated = setup.delay_compensation != vehiqlabs_VCI_CAN_DELAY_COMPENSATION_OFF;
 		const bool is_valid = (setup.flags & ~known) == 0 && is_zero(setup.reserved) && setup.bus == vehiqlabs_VCI_BUS_CAN_HIGH_SPEED &&
 							  setup.connector == vehiqlabs_VCI_CONNECTOR_VEHICLE && setup.pin_high == pin_high && setup.pin_low == pin_low &&
-							  setup.termination >= vehiqlabs_VCI_TERMINATION_NONE && setup.termination <= vehiqlabs_VCI_TERMINATION_120_OHM &&
-							  setup.delay_compensation <= vehiqlabs_VCI_DELAY_COMPENSATION_FIXED &&
+							  setup.termination >= vehiqlabs_VCI_CAN_TERMINATION_NONE && setup.termination <= vehiqlabs_VCI_CAN_TERMINATION_120_OHM &&
+							  setup.delay_compensation <= vehiqlabs_VCI_CAN_DELAY_COMPENSATION_FIXED &&
 							  (is_compensated ? is_fd && setup.delay_offset_ns != 0 : setup.delay_offset_ns == 0);
 		if (!is_valid)
 			return vehiqlabs_VCI_INVALID;
@@ -63,13 +63,13 @@ namespace {
 
 	result frame_check(const vehiqlabs_vci_can_frame& frame) noexcept
 	{
-		constexpr std::uint32_t known = vehiqlabs_VCI_FRAME_EXTENDED | vehiqlabs_VCI_FRAME_FD | vehiqlabs_VCI_FRAME_BIT_RATE_SWITCH;
+		constexpr std::uint32_t known = vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED | vehiqlabs_VCI_CAN_FRAME_FLAG_FD | vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH;
 		constexpr std::array fd_lengths{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 12u, 16u, 20u, 24u, 32u, 48u, 64u};
-		const bool is_fd = (frame.flags & vehiqlabs_VCI_FRAME_FD) != 0;
-		const std::uint32_t highest_id = (frame.flags & vehiqlabs_VCI_FRAME_EXTENDED) != 0 ? 0x1FFFFFFFu : 0x7FFu;
+		const bool is_fd = (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_FD) != 0;
+		const std::uint32_t highest_id = (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED) != 0 ? 0x1FFFFFFFu : 0x7FFu;
 		const bool is_length = is_fd ? std::ranges::find(fd_lengths, frame.length) != fd_lengths.end() : frame.length <= 8;
 		const bool is_valid = (frame.flags & ~known) == 0 && frame.reserved == 0 && frame.id <= highest_id && is_length &&
-							  (is_fd || (frame.flags & vehiqlabs_VCI_FRAME_BIT_RATE_SWITCH) == 0) &&
+							  (is_fd || (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH) == 0) &&
 							  std::ranges::all_of(std::span{frame.data}.subspan(std::min<std::size_t>(frame.length, sizeof frame.data)),
 												  [](std::uint8_t byte) { return byte == 0; });
 		if (!is_valid)
@@ -127,7 +127,7 @@ namespace {
 			if (checked != vehiqlabs_VCI_OK)
 				return checked;
 			const std::scoped_lock lock{bus.guard};
-			if ((setup.flags & vehiqlabs_VCI_SETUP_LISTEN_ONLY) != 0)
+			if ((setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) != 0)
 				return vehiqlabs_VCI_INVALID;
 			if (is_stopped)
 				return vehiqlabs_VCI_IO;
@@ -165,9 +165,9 @@ namespace {
 		vehiqlabs_vci_can_event event_of(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame* frame) const noexcept
 		{
 			vehiqlabs_vci_can_event event{};
-			event.timestamp = bus.clock;
+			event.timestamp_ns = bus.clock;
 			event.kind = kind;
-			event.flags = vehiqlabs_VCI_EVENT_TIMESTAMP;
+			event.flags = vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP;
 			event.code = code;
 			if (frame != nullptr)
 				event.frame = *frame;
@@ -187,17 +187,17 @@ namespace {
 			bus.clock += (64u + 8u * std::uint64_t{frame.length}) * 1'000'000'000u / setup.nominal.bit_rate;
 			Can* const other = bus.channels.at(1 - port);
 			const bool hears = other != nullptr && other->setup.nominal.bit_rate == setup.nominal.bit_rate;
-			if (hears && (other->setup.flags & vehiqlabs_VCI_SETUP_LISTEN_ONLY) == 0) {
+			if (hears && (other->setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) == 0) {
 				other->push(event_of(vehiqlabs_VCI_EVENT_FRAME, 0, &frame));
 				push(event_of(vehiqlabs_VCI_EVENT_ECHO, 0, &frame));
 			}
 			else {
 				if (hears)
 					other->push(event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_BUS, nullptr));
-				if ((setup.flags & (vehiqlabs_VCI_SETUP_ONE_SHOT | vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR)) == 0)
+				if ((setup.flags & (vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR)) == 0)
 					push(event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_BUS, nullptr));
 				push(event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, &frame));
-				is_stopped = (setup.flags & vehiqlabs_VCI_SETUP_STOP_AT_OWN_ERROR) != 0;
+				is_stopped = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR) != 0;
 			}
 			bus.changed.notify_all();
 		}
@@ -241,9 +241,9 @@ namespace {
 				return std::unexpected{vehiqlabs_VCI_CONFLICT};
 			auto channel = std::make_unique<Can>(bus, port, setup);
 			bus.channels.at(port) = channel.get();
-			info.flags = vehiqlabs_VCI_CHANNEL_ECHO;
+			info.flags = vehiqlabs_VCI_CHANNEL_FLAG_ECHO;
 			info.time_source = vehiqlabs_VCI_TIME_HARDWARE;
-			info.time_resolution = 1000;
+			info.time_resolution_ns = 1000;
 			return channel;
 		}
 
@@ -291,7 +291,7 @@ namespace {
 			std::array<vehiqlabs_vci_device_entry, 2> entries{};
 			for (std::size_t index = 0; index < entries.size(); ++index) {
 				entries.at(index).key = index + 1;
-				entries.at(index).flags = vehiqlabs_VCI_DEVICE_AVAILABLE;
+				entries.at(index).flags = vehiqlabs_VCI_DEVICE_FLAG_AVAILABLE;
 				module_type_name.write(entries.at(index).module_type);
 				names.at(index).write(entries.at(index).name);
 			}

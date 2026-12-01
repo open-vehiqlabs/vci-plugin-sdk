@@ -252,8 +252,8 @@ namespace vehiqlabs::vci {
 		};
 
 		template <class C>
-		concept has_activation = requires(C& channel, bool is_active) {
-			{ channel.activation(is_active) } -> outcome;
+		concept has_set_activation = requires(C& channel, bool is_active) {
+			{ channel.set_activation(is_active) } -> outcome;
 		};
 
 		template <class I>
@@ -576,8 +576,8 @@ namespace vehiqlabs::vci {
 					static_assert(ethernet_port<Ethernet>, "an Ethernet channel class has wait(), wake(), state(), receive(), addresses() and ip_open()");
 					static_assert(sending<Ip, vehiqlabs_vci_ip_packet, vehiqlabs_vci_ip_event>,
 								  "an IP socket class has wait(), wake(), send() and receive()");
-					static_assert(has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION) == has_activation<Ethernet>,
-								  "ETHERNET_ACTIVATION is declared exactly when the Ethernet channel class has activation()");
+					static_assert(has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION) == has_set_activation<Ethernet>,
+								  "ETHERNET_ACTIVATION is declared exactly when the Ethernet channel class has set_activation()");
 				}
 				else
 					static_assert(!has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION), "ETHERNET_ACTIVATION needs ETHERNET");
@@ -899,12 +899,12 @@ namespace vehiqlabs::vci {
 					channel, [=](Ethernet& own) { return list<vehiqlabs_vci_interface_address>(own.addresses(), addresses, capacity, count); });
 			}
 
-			static result vehiqlabs_VCI_CALL ethernet_activation(vehiqlabs_vci_channel* channel, std::uint32_t is_active) noexcept
+			static result vehiqlabs_VCI_CALL set_ethernet_activation(vehiqlabs_vci_channel* channel, std::uint32_t is_active) noexcept
 			{
 				return on_channel<Ethernet, vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION>(channel, [=](Ethernet& own) -> result {
 					if (is_active > 1)
 						return vehiqlabs_VCI_INVALID;
-					return own.activation(is_active == 1);
+					return own.set_activation(is_active == 1);
 				});
 			}
 
@@ -1005,7 +1005,7 @@ namespace vehiqlabs::vci {
 					table.ip_receive = ip_receive;
 				}
 				if constexpr (has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION))
-					table.ethernet_activation = ethernet_activation;
+					table.set_ethernet_activation = set_ethernet_activation;
 				return table;
 			}
 
