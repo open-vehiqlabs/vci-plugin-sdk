@@ -5,17 +5,11 @@
 #include <string_view>
 #include <vehiqlabs_vci.hpp>
 
-#define REJECTED_NONE 0
-#define REJECTED_FLUSH_MISSING 1
-#define REJECTED_FLUSH_UNDECLARED 2
-#define REJECTED_RUNNING_WITHOUT_CAN 3
-#define REJECTED_BIT_WITHOUT_MEMBER 4
-#define REJECTED_MEMBER_WITHOUT_BIT 5
-#define REJECTED_TEXT 6
-
-#define DECLARES_FLUSH                                                                                                                                    \
-	(REJECTED == REJECTED_NONE || REJECTED == REJECTED_FLUSH_MISSING || REJECTED == REJECTED_RUNNING_WITHOUT_CAN ||                                       \
-	 REJECTED == REJECTED_BIT_WITHOUT_MEMBER)
+#if defined(REJECTED_FLUSH_UNDECLARED) || defined(REJECTED_MEMBER_WITHOUT_BIT) || defined(REJECTED_TEXT)
+#define DECLARES_FLUSH 0
+#else
+#define DECLARES_FLUSH 1
+#endif
 
 namespace {
 	using vehiqlabs::vci::answer;
@@ -43,7 +37,7 @@ namespace {
 			return 0;
 		}
 
-#if (DECLARES_FLUSH && REJECTED != REJECTED_FLUSH_MISSING) || REJECTED == REJECTED_FLUSH_UNDECLARED
+#if (DECLARES_FLUSH && !defined(REJECTED_FLUSH_MISSING)) || defined(REJECTED_FLUSH_UNDECLARED)
 		result flush()
 		{
 			return vehiqlabs_VCI_OK;
@@ -82,7 +76,7 @@ namespace {
 
 	class Device {
 	public:
-#if REJECTED != REJECTED_RUNNING_WITHOUT_CAN
+#if !defined(REJECTED_RUNNING_WITHOUT_CAN)
 		result can_check(const vehiqlabs_vci_can_setup&)
 		{
 			return vehiqlabs_VCI_OK;
@@ -109,7 +103,7 @@ namespace {
 			return nullptr;
 		}
 
-#if REJECTED == REJECTED_MEMBER_WITHOUT_BIT
+#if defined(REJECTED_MEMBER_WITHOUT_BIT)
 		result reset()
 		{
 			return vehiqlabs_VCI_OK;
@@ -119,12 +113,12 @@ namespace {
 
 	class Instance {
 	public:
-#if REJECTED == REJECTED_FLUSH_MISSING || REJECTED == REJECTED_NONE
-		static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_FLUSH;
-#elif REJECTED == REJECTED_RUNNING_WITHOUT_CAN
+#if defined(REJECTED_RUNNING_WITHOUT_CAN)
 		static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_CAN_RUNNING | vehiqlabs_VCI_CAP_FLUSH;
-#elif REJECTED == REJECTED_BIT_WITHOUT_MEMBER
+#elif defined(REJECTED_BIT_WITHOUT_MEMBER)
 		static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_FLUSH | vehiqlabs_VCI_CAP_RESET;
+#elif DECLARES_FLUSH
+		static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_FLUSH;
 #else
 		static constexpr std::uint64_t capabilities = vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_UART;
 #endif
@@ -136,7 +130,7 @@ namespace {
 
 		std::array<vehiqlabs_vci_module_type, 1> module_types()
 		{
-#if REJECTED == REJECTED_TEXT
+#if defined(REJECTED_TEXT)
 			constexpr vehiqlabs::vci::text name{"it's"};
 #else
 			constexpr vehiqlabs::vci::text name{"Example_Loopback"};
