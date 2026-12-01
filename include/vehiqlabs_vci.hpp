@@ -181,9 +181,27 @@ namespace vehiqlabs::vci {
 		};
 
 		template <class D>
-		concept has_can_open = requires(D& device, const vehiqlabs_vci_can_setup& setup, vehiqlabs_vci_channel_info& info) {
-			{ device.can_open(setup, info) } -> opener;
-		};
+		using can_opening =
+			decltype(std::declval<D&>().can_open(std::declval<const vehiqlabs_vci_can_setup&>(), std::declval<vehiqlabs_vci_channel_info&>()));
+
+		template <class D>
+		using uart_opening =
+			decltype(std::declval<D&>().uart_open(std::declval<const vehiqlabs_vci_uart_setup&>(), std::declval<vehiqlabs_vci_channel_info&>()));
+
+		template <class D>
+		using j1850_opening =
+			decltype(std::declval<D&>().j1850_open(std::declval<const vehiqlabs_vci_j1850_setup&>(), std::declval<vehiqlabs_vci_channel_info&>()));
+
+		template <class D>
+		using ethernet_opening = decltype(std::declval<D&>().ethernet_open(std::declval<const vehiqlabs_vci_ethernet_setup&>(),
+																			std::declval<vehiqlabs_vci_channel_info&>()));
+
+		template <class E>
+		using ip_opening =
+			decltype(std::declval<E&>().ip_open(std::declval<const vehiqlabs_vci_ip_setup&>(), std::declval<vehiqlabs_vci_channel_info&>()));
+
+		template <class D>
+		concept has_can_open = opener<can_opening<D>>;
 
 		template <class D>
 		concept has_uart_check = requires(D& device, const vehiqlabs_vci_uart_setup& setup) {
@@ -191,9 +209,7 @@ namespace vehiqlabs::vci {
 		};
 
 		template <class D>
-		concept has_uart_open = requires(D& device, const vehiqlabs_vci_uart_setup& setup, vehiqlabs_vci_channel_info& info) {
-			{ device.uart_open(setup, info) } -> opener;
-		};
+		concept has_uart_open = opener<uart_opening<D>>;
 
 		template <class D>
 		concept has_j1850_check = requires(D& device, const vehiqlabs_vci_j1850_setup& setup) {
@@ -201,14 +217,20 @@ namespace vehiqlabs::vci {
 		};
 
 		template <class D>
-		concept has_j1850_open = requires(D& device, const vehiqlabs_vci_j1850_setup& setup, vehiqlabs_vci_channel_info& info) {
-			{ device.j1850_open(setup, info) } -> opener;
-		};
+		concept has_j1850_open = opener<j1850_opening<D>>;
 
 		template <class D>
-		concept has_ethernet_open = requires(D& device, const vehiqlabs_vci_ethernet_setup& setup, vehiqlabs_vci_channel_info& info) {
-			{ device.ethernet_open(setup, info) } -> opener;
-		};
+		concept has_ethernet_open = opener<ethernet_opening<D>>;
+
+		template <class Object, template <class> class Opening>
+		struct channel_class : std::type_identity<void> {};
+
+		template <class Object, template <class> class Opening>
+			requires opener<Opening<Object>>
+		struct channel_class<Object, Opening> : std::type_identity<opened<Opening<Object>>> {};
+
+		template <class Object, template <class> class Opening>
+		using channel_class_t = typename channel_class<Object, Opening>::type;
 
 		template <class C, class Frame, class Event>
 		concept transmitting = channel<C> && requires(C& channel, const Frame& frame, std::uint32_t& driver_status, std::span<Event> events) {
@@ -429,6 +451,7 @@ namespace vehiqlabs::vci {
 			using D = opened<decltype(std::declval<I&>().device_open(std::uint64_t{}, std::declval<vehiqlabs_vci_device_info&>()))>;
 
 			static constexpr std::uint64_t declared = I::capabilities;
+			static constexpr std::uint64_t always_present = 0;
 
 			static constexpr bool has(std::uint64_t bit) noexcept
 			{
@@ -447,10 +470,15 @@ namespace vehiqlabs::vci {
 			static_assert((declared & groups) != 0, "the capabilities declare no bus group");
 			static_assert(!has(vehiqlabs_VCI_CAP_SIGN) || has(vehiqlabs_VCI_CAP_IDENTITY), "SIGN needs IDENTITY");
 			static_assert(!has(vehiqlabs_VCI_CAP_CAN_FD) || has(vehiqlabs_VCI_CAP_CAN), "CAN_FD needs CAN");
+			static_assert(!has(vehiqlabs_VCI_CAP_CAN_FILTER) || has(vehiqlabs_VCI_CAP_CAN), "CAN_FILTER needs CAN");
 			static_assert(!has(vehiqlabs_VCI_CAP_CAN_RUNNING) || has(vehiqlabs_VCI_CAP_CAN), "CAN_RUNNING needs CAN");
+			static_assert(!has(vehiqlabs_VCI_CAP_CAN_RETIME) || has(vehiqlabs_VCI_CAP_CAN), "CAN_RETIME needs CAN");
 			static_assert(!(has(vehiqlabs_VCI_CAP_UART_FIVE_BAUD) || has(vehiqlabs_VCI_CAP_UART_AUTO_BAUD)) || has(vehiqlabs_VCI_CAP_UART),
 						  "UART_FIVE_BAUD and UART_AUTO_BAUD need UART");
 			static_assert(!has(vehiqlabs_VCI_CAP_UART_AUTO_BAUD) || has(vehiqlabs_VCI_CAP_UART_FIVE_BAUD), "UART_AUTO_BAUD needs UART_FIVE_BAUD");
+			static_assert(!has(vehiqlabs_VCI_CAP_UART_RETIME) || has(vehiqlabs_VCI_CAP_UART), "UART_RETIME needs UART");
+			static_assert(!has(vehiqlabs_VCI_CAP_J1850_RETIME) || has(vehiqlabs_VCI_CAP_J1850), "J1850_RETIME needs J1850");
+			static_assert(!has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION) || has(vehiqlabs_VCI_CAP_ETHERNET), "ETHERNET_ACTIVATION needs ETHERNET");
 			static_assert(has(vehiqlabs_VCI_CAP_RESET) == has_reset<D>, "RESET is declared exactly when the device class has reset()");
 			static_assert(has(vehiqlabs_VCI_CAP_BATTERY) == has_battery_voltage<D>,
 						  "BATTERY is declared exactly when the device class has battery_voltage()");
@@ -472,83 +500,34 @@ namespace vehiqlabs::vci {
 			static_assert(has(vehiqlabs_VCI_CAP_ETHERNET) == has_ethernet_open<D>,
 						  "ETHERNET is declared exactly when the device class has ethernet_open()");
 
-			static constexpr bool flushes(bool is_every) noexcept
-			{
-				bool is_any = false;
-				bool is_all = true;
-				const auto add = [&is_any, &is_all](bool is_flushing) {
-					is_any = is_any || is_flushing;
-					is_all = is_all && is_flushing;
-				};
-				if constexpr (has(vehiqlabs_VCI_CAP_CAN))
-					add(has_flush<Can>);
-				if constexpr (has(vehiqlabs_VCI_CAP_UART))
-					add(has_flush<Uart>);
-				if constexpr (has(vehiqlabs_VCI_CAP_J1850))
-					add(has_flush<J1850>);
-				if constexpr (has(vehiqlabs_VCI_CAP_ETHERNET)) {
-					add(has_flush<Ethernet>);
-					add(has_flush<Ip>);
-				}
-				return is_every ? is_all : is_any;
-			}
+			using Can = channel_class_t<D, can_opening>;
+			using Uart = channel_class_t<D, uart_opening>;
+			using J1850 = channel_class_t<D, j1850_opening>;
+			using Ethernet = channel_class_t<D, ethernet_opening>;
+			using Ip = channel_class_t<Ethernet, ip_opening>;
 
-			template <class C>
-			struct channel_types {
-				using type = C;
+			struct flushing {
+				bool is_declared;
+				bool has_flush;
 			};
 
-			static auto can_type() noexcept
+			static constexpr std::array<flushing, 5> channel_classes{{
+				{has(vehiqlabs_VCI_CAP_CAN), has_flush<Can>},
+				{has(vehiqlabs_VCI_CAP_UART), has_flush<Uart>},
+				{has(vehiqlabs_VCI_CAP_J1850), has_flush<J1850>},
+				{has(vehiqlabs_VCI_CAP_ETHERNET), has_flush<Ethernet>},
+				{has(vehiqlabs_VCI_CAP_ETHERNET), has_flush<Ip>},
+			}};
+
+			static constexpr bool every_declared_channel_flushes() noexcept
 			{
-				if constexpr (has_can_open<D>)
-					return channel_types<opened<decltype(std::declval<D&>().can_open(std::declval<const vehiqlabs_vci_can_setup&>(),
-																					 std::declval<vehiqlabs_vci_channel_info&>()))>>{};
-				else
-					return channel_types<void>{};
+				return std::ranges::all_of(channel_classes, [](flushing channel) { return !channel.is_declared || channel.has_flush; });
 			}
 
-			static auto uart_type() noexcept
+			static constexpr bool any_declared_channel_flushes() noexcept
 			{
-				if constexpr (has_uart_open<D>)
-					return channel_types<opened<decltype(std::declval<D&>().uart_open(std::declval<const vehiqlabs_vci_uart_setup&>(),
-																					  std::declval<vehiqlabs_vci_channel_info&>()))>>{};
-				else
-					return channel_types<void>{};
+				return std::ranges::any_of(channel_classes, [](flushing channel) { return channel.is_declared && channel.has_flush; });
 			}
-
-			static auto j1850_type() noexcept
-			{
-				if constexpr (has_j1850_open<D>)
-					return channel_types<opened<decltype(std::declval<D&>().j1850_open(std::declval<const vehiqlabs_vci_j1850_setup&>(),
-																					   std::declval<vehiqlabs_vci_channel_info&>()))>>{};
-				else
-					return channel_types<void>{};
-			}
-
-			static auto ethernet_type() noexcept
-			{
-				if constexpr (has_ethernet_open<D>)
-					return channel_types<opened<decltype(std::declval<D&>().ethernet_open(std::declval<const vehiqlabs_vci_ethernet_setup&>(),
-																						  std::declval<vehiqlabs_vci_channel_info&>()))>>{};
-				else
-					return channel_types<void>{};
-			}
-
-			using Can = typename decltype(can_type())::type;
-			using Uart = typename decltype(uart_type())::type;
-			using J1850 = typename decltype(j1850_type())::type;
-			using Ethernet = typename decltype(ethernet_type())::type;
-
-			static auto ip_type() noexcept
-			{
-				if constexpr (ethernet_port<Ethernet>)
-					return channel_types<opened<decltype(std::declval<Ethernet&>().ip_open(std::declval<const vehiqlabs_vci_ip_setup&>(),
-																						   std::declval<vehiqlabs_vci_channel_info&>()))>>{};
-				else
-					return channel_types<void>{};
-			}
-
-			using Ip = typename decltype(ip_type())::type;
 
 			static constexpr bool consistent() noexcept
 			{
@@ -579,15 +558,9 @@ namespace vehiqlabs::vci {
 					static_assert(has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION) == has_set_activation<Ethernet>,
 								  "ETHERNET_ACTIVATION is declared exactly when the Ethernet channel class has set_activation()");
 				}
-				else
-					static_assert(!has(vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION), "ETHERNET_ACTIVATION needs ETHERNET");
-				static_assert(!has(vehiqlabs_VCI_CAP_CAN_FILTER) || has(vehiqlabs_VCI_CAP_CAN), "CAN_FILTER needs CAN");
-				static_assert(!has(vehiqlabs_VCI_CAP_CAN_RETIME) || has(vehiqlabs_VCI_CAP_CAN), "CAN_RETIME needs CAN");
-				static_assert(!has(vehiqlabs_VCI_CAP_UART_RETIME) || has(vehiqlabs_VCI_CAP_UART), "UART_RETIME needs UART");
-				static_assert(!has(vehiqlabs_VCI_CAP_J1850_RETIME) || has(vehiqlabs_VCI_CAP_J1850), "J1850_RETIME needs J1850");
-				static_assert(!has(vehiqlabs_VCI_CAP_FLUSH) || flushes(true),
+				static_assert(!has(vehiqlabs_VCI_CAP_FLUSH) || every_declared_channel_flushes(),
 							  "FLUSH needs flush() in the channel class of every declared group and of IP sockets");
-				static_assert(has(vehiqlabs_VCI_CAP_FLUSH) || !flushes(false), "a channel class has flush() but FLUSH is not declared");
+				static_assert(has(vehiqlabs_VCI_CAP_FLUSH) || !any_declared_channel_flushes(), "a channel class has flush() but FLUSH is not declared");
 				return true;
 			}
 
@@ -802,7 +775,7 @@ namespace vehiqlabs::vci {
 			template <class C, class Frame>
 			static result transmit(vehiqlabs_vci_channel* channel, const Frame* frame, std::uint32_t* driver_status) noexcept
 			{
-				return on_channel<C, 0>(channel, [=](C& own) -> result {
+				return on_channel<C, always_present>(channel, [=](C& own) -> result {
 					*driver_status = 0;
 					return own.transmit(*frame, *driver_status);
 				});
@@ -811,7 +784,7 @@ namespace vehiqlabs::vci {
 			template <class C, class Pattern>
 			static result send(vehiqlabs_vci_channel* channel, const Pattern* pattern, std::uint32_t* driver_status) noexcept
 			{
-				return on_channel<C, 0>(channel, [=](C& own) -> result {
+				return on_channel<C, always_present>(channel, [=](C& own) -> result {
 					*driver_status = 0;
 					return own.send(*pattern, *driver_status);
 				});
@@ -820,7 +793,8 @@ namespace vehiqlabs::vci {
 			template <class C, class Event>
 			static result receive(vehiqlabs_vci_channel* channel, Event* events, std::uint32_t capacity, std::uint32_t* count) noexcept
 			{
-				return on_channel<C, 0>(channel, [=](C& own) { return received(own.receive(std::span<Event>{events, capacity}), capacity, count); });
+				return on_channel<C, always_present>(channel,
+													 [=](C& own) { return received(own.receive(std::span<Event>{events, capacity}), capacity, count); });
 			}
 
 			static result vehiqlabs_VCI_CALL can_transmit(vehiqlabs_vci_channel* channel, const vehiqlabs_vci_can_frame* frame,
@@ -883,7 +857,8 @@ namespace vehiqlabs::vci {
 
 			static result vehiqlabs_VCI_CALL ethernet_state(vehiqlabs_vci_channel* channel, vehiqlabs_vci_ethernet_state* state) noexcept
 			{
-				return on_channel<Ethernet, 0>(channel, [=](Ethernet& own) { return give<vehiqlabs_vci_ethernet_state>(own.state(), state); });
+				return on_channel<Ethernet, always_present>(channel,
+															[=](Ethernet& own) { return give<vehiqlabs_vci_ethernet_state>(own.state(), state); });
 			}
 
 			static result vehiqlabs_VCI_CALL ethernet_receive(vehiqlabs_vci_channel* channel, vehiqlabs_vci_ethernet_event* events, std::uint32_t capacity,
@@ -895,7 +870,7 @@ namespace vehiqlabs::vci {
 			static result vehiqlabs_VCI_CALL ethernet_addresses(vehiqlabs_vci_channel* channel, vehiqlabs_vci_interface_address* addresses,
 																std::uint32_t capacity, std::uint32_t* count) noexcept
 			{
-				return on_channel<Ethernet, 0>(
+				return on_channel<Ethernet, always_present>(
 					channel, [=](Ethernet& own) { return list<vehiqlabs_vci_interface_address>(own.addresses(), addresses, capacity, count); });
 			}
 
@@ -911,7 +886,7 @@ namespace vehiqlabs::vci {
 			static result vehiqlabs_VCI_CALL ip_open(vehiqlabs_vci_channel* ethernet, const vehiqlabs_vci_ip_setup* setup, vehiqlabs_vci_channel** socket,
 													 vehiqlabs_vci_channel_info* info) noexcept
 			{
-				return on_channel<Ethernet, 0>(ethernet, [=](Ethernet& own) {
+				return on_channel<Ethernet, always_present>(ethernet, [=](Ethernet& own) {
 					vehiqlabs_vci_channel_info filled{};
 					return open_channel(own.ip_open(*setup, filled), capabilities_of(ethernet), filled, socket, info);
 				});
