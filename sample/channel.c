@@ -1,6 +1,6 @@
 #include "example_vci.h"
 
-#include <stddef.h>
+#include <string.h>
 
 int example_is_zero(const void* bytes, uint32_t size)
 {
@@ -13,11 +13,12 @@ int example_is_zero(const void* bytes, uint32_t size)
 
 struct vehiqlabs_vci_channel* example_peer(const struct vehiqlabs_vci_channel* channel)
 {
-	const uint32_t other = channel->device == &example_instance.devices[0] ? 1u : 0u;
-	return &example_instance.devices[other].channels[channel->controller];
+	struct vehiqlabs_vci_instance* const instance = channel->device->instance;
+	struct vehiqlabs_vci_device* const other = channel->device == &instance->devices[0] ? &instance->devices[1] : &instance->devices[0];
+	return &other->channels[channel->controller];
 }
 
-int32_t example_claim(struct vehiqlabs_vci_channel* channel)
+int32_t example_open_channel(struct vehiqlabs_vci_channel* channel)
 {
 	if (channel->is_open)
 		return vehiqlabs_VCI_CONFLICT;
@@ -30,6 +31,37 @@ int32_t example_claim(struct vehiqlabs_vci_channel* channel)
 	return vehiqlabs_VCI_OK;
 }
 
+void example_describe(vehiqlabs_vci_channel_info* info, uint32_t flags)
+{
+	memset(info, 0, sizeof *info);
+	info->flags = flags;
+	info->time_source = vehiqlabs_VCI_TIME_HARDWARE;
+	info->time_resolution_ns = EXAMPLE_TIME_RESOLUTION_NS;
+	info->delivery_latency_ns = EXAMPLE_DELIVERY_LATENCY_NS;
+}
+
+example_event example_fault(const struct vehiqlabs_vci_channel* channel, uint32_t code, uint32_t driver_status)
+{
+	const uint64_t timestamp_ns = channel->device->instance->clock_ns;
+	example_event event;
+	memset(&event, 0, sizeof event);
+	if (channel->controller == EXAMPLE_CAN_CONTROLLER) {
+		event.can.timestamp_ns = timestamp_ns;
+		event.can.kind = vehiqlabs_VCI_EVENT_FAULT;
+		event.can.flags = vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP;
+		event.can.code = code;
+		event.can.driver_status = driver_status;
+	}
+	else {
+		event.uart.timestamp_ns = timestamp_ns;
+		event.uart.kind = vehiqlabs_VCI_EVENT_FAULT;
+		event.uart.flags = vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP;
+		event.uart.code = code;
+		event.uart.driver_status = driver_status;
+	}
+	return event;
+}
+
 int example_push(struct vehiqlabs_vci_channel* channel, const example_event* event)
 {
 	if (channel->count == EXAMPLE_QUEUE) {
@@ -39,6 +71,22 @@ int example_push(struct vehiqlabs_vci_channel* channel, const example_event* eve
 	channel->events[(channel->head + channel->count) % EXAMPLE_QUEUE] = *event;
 	++channel->count;
 	return 1;
+}
+
+int example_pop(struct vehiqlabs_vci_channel* channel, example_event* event)
+{
+	if (channel->count > 0) {
+		*event = channel->events[channel->head];
+		channel->head = (channel->head + 1u) % EXAMPLE_QUEUE;
+		--channel->count;
+		return 1;
+	}
+	if (channel->is_overrun) {
+		*event = example_fault(channel, vehiqlabs_VCI_FAULT_BUS, EXAMPLE_STATUS_OVERRUN);
+		channel->is_overrun = 0;
+		return 1;
+	}
+	return 0;
 }
 
 void example_close_channel(struct vehiqlabs_vci_channel* channel)
@@ -75,16 +123,9 @@ static void vehiqlabs_VCI_CALL channel_wake(vehiqlabs_vci_channel* channel)
 	example_unlock();
 }
 
-static int32_t vehiqlabs_VCI_CALL channel_flush(vehiqlabs_vci_channel* channel)
-{
-	(void)channel;
-	return vehiqlabs_VCI_OK;
-}
-
 void example_fill_channels(vehiqlabs_vci_table* table)
 {
 	table->channel_close = channel_close;
 	table->channel_wait = channel_wait;
 	table->channel_wake = channel_wake;
-	table->channel_flush = channel_flush;
 }
