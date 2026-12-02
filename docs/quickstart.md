@@ -1,0 +1,56 @@
+# Quick start
+
+This page takes a VCI maker from nothing to a plug-in that loads, in five steps. It starts from a sample, because a sample already does everything the interface asks for; the work is to replace its simulated hardware with yours.
+
+## 1. Pick a sample and copy it
+
+| You write | Copy | Keep |
+| --- | --- | --- |
+| C11 | `sample/example_vci.h`, `sample/example_vci.c`, `sample/channel.c`, `sample/lock.c`, `sample/exports.def` and `sample/can.c` or `sample/uart.c` or both | `include/` as it is |
+| C++23 | `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` | `include/` as it is |
+
+Both samples include `sample/example_devices.h`, the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace it with the facts of your hardware.
+
+The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking, and `can.c` or `can.cpp` checks setups and frames and moves them.
+
+## 2. Rename
+
+Replace the prefix `example_` and `EXAMPLE_` with one of your own in every name, the entry `example_vci_entry` or `example_cpp_vci_entry` included, and the vendor `Example` with your company's name. Names that start with `vehiqlabs_` belong to the interface and stay. A module type is named `<Vendor>_<Model>`.
+
+## 3. Replace the simulation
+
+Each function of the table has one job; [the interface](abi.md) and [the bus groups](groups.md) state it completely. In the order the host calls them:
+
+| Function | First thing it must do |
+| --- | --- |
+| the entry | refuse a null or too short host record or table with `vehiqlabs_VCI_INVALID` and another ABI version with `vehiqlabs_VCI_UNSUPPORTED`, then fill the table |
+| `module_types`, `module_routes`, `devices` | list what the hardware is and where its controllers reach the connector; report the total even when the array is shorter |
+| `device_open`, `device_close` | open the USB, network or serial connection to one device, close it |
+| `can_check`, `can_open` | answer `vehiqlabs_VCI_INVALID` for a setup that breaks the contract, `vehiqlabs_VCI_UNSUPPORTED` for one the hardware cannot run, then switch the pins and start the controller |
+| `can_transmit` | hand the frame to the hardware and answer `vehiqlabs_VCI_BUSY` when the hardware or the event queue has no room for everything the frame can produce |
+| `can_receive`, `channel_wait`, `channel_wake` | give the events the hardware reported, each with the hardware's timestamp, and let a waiting thread sleep until one is ready |
+| `channel_close` | stop the controller and release the pins |
+
+A function that the hardware of a module type cannot do answers `vehiqlabs_VCI_UNSUPPORTED`; the samples show this with their second, basic module type. When the device is gone, its channels report `vehiqlabs_VCI_FAULT_LOST`; the C++ sample shows this.
+
+## 4. Build
+
+With CMake, add this repository with `add_subdirectory`, link your plug-in, a `MODULE` library, to `vehiqlabs::vci`, and build. Without CMake, on Linux:
+
+```
+cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude -Isample yours/*.c -o yours_vci.so -lpthread
+c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude -Isample yours/*.cpp -o yours_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+```
+
+On macOS use the same commands with `.dylib`. On Windows with MinGW-w64 add your copy of `exports.def` and `-static`; with MSVC compile with `/std:c11` or `/std:c++latest`, link the runtime statically with `/MT` and add the `.def` file. A plug-in exports one symbol, `vehiqlabs_vci_entry`, and depends on no library outside the operating system.
+
+## 5. Check
+
+`tests/samples.cpp` and the `tests/samples_*.cpp` beside it are a host that loads a plug-in through its entry and checks every path the samples declare. Copy them with `tests/samples.hpp`, replace the rows of the table `samples` in `tests/samples.cpp` with the facts of your plug-in and run it against your library:
+
+```
+c++ -std=c++23 -Iinclude -Isample tests/samples*.cpp -o host -ldl
+./host ./yours_vci.so yours_vci
+```
+
+Then run [the conformance kit](check.md) on a bench, and send the plug-in for [signing](signature.md).

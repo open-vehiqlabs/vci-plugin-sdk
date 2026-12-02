@@ -4,17 +4,19 @@ The vehiqlabs VCI plug-in SDK lets the maker of a vehicle communication interfac
 
 A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function. For C++23 the SDK has a header-only wrapper.
 
-The documentation is in [`docs/`](docs/README.md) and on [vehiqlabs.com/sdk](https://vehiqlabs.com/sdk/).
+To write a plug-in, start with the [quick start](docs/quickstart.md). The documentation is in [`docs/`](docs/README.md) and on [vehiqlabs.com/sdk](https://vehiqlabs.com/sdk/).
 
 ## What is here
 
 | Path | Content | Licence |
 | --- | --- | --- |
 | `include/` | The interface: `vehiqlabs_vci.h` and the headers it includes | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
-| `include/vehiqlabs_vci.hpp` | The header-only C++23 wrapper: a plug-in in C++ writes classes and the wrapper fills the table from them | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
-| `sample/` | `example_vci`, a sample plug-in in C11: two simulated devices of two module types, wired to each other, with a small pin multiplexer, CAN with two routes and CAN FD, a K-line and an identity | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
-| `sample/cpp/` | `example_cpp_vci`, a sample plug-in in C++23 that uses the wrapper: two simulated devices of two module types, wired to each other on one CAN route, that can be unplugged through the configuration text | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
-| `tests/` | Tests of the C++ wrapper and a host that loads and checks both sample plug-ins | Apache-2.0 (`LICENSE`, `NOTICE`) |
+| `include/vehiqlabs_vci.hpp` and `include/vehiqlabs_vci_*.hpp` | The header-only C++23 wrapper: a plug-in in C++ writes classes and the wrapper fills the table from them | Apache-2.0 (`include/LICENSE`, `include/NOTICE`) |
+| `sample/` | `example_vci`, a sample plug-in in C11, and `example_devices.h`, the facts of the simulated devices that both samples share | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
+| `sample/cpp/` | `example_cpp_vci`, a sample plug-in in C++23 on the wrapper, with the same file roles as the C sample | Apache-2.0 (`sample/LICENSE`, `sample/NOTICE`) |
+| `tests/` | The test of the C++ wrapper, the host test that every sample passes, and the plug-ins that must not compile with the message each must give | Apache-2.0 (`LICENSE`, `NOTICE`) |
+| `tools/` | The checks of CI that need more than CMake: clang-tidy, full coverage, and the tests under AddressSanitizer and UndefinedBehaviorSanitizer | Apache-2.0 (`LICENSE`, `NOTICE`) |
+| `.clang-format`, `.clang-tidy`, `sample/cpp/.clang-tidy`, `tests/.clang-tidy`, `tools/tidy-c.yaml` | The format and the static analysis every source follows, the same as vehiqlabs software uses, with the naming of this SDK | Apache-2.0 (`LICENSE`, `NOTICE`) |
 | `docs/` | The SDK documentation: the interface, the bus groups, the C++ wrapper, plug-in signatures and how the conformance kit checks a plug-in | © vehiqlabs, published for reference, all rights reserved (`docs/LICENSE`) |
 | `CMakeLists.txt` | The build of the sample plug-ins and the tests | Apache-2.0 (`LICENSE`, `NOTICE`) |
 
@@ -30,9 +32,11 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-This builds the plug-in `example_vci` (`.so`, `.dll` or `.dylib`), the static library `example_vci_static`, the C++ plug-in `example_cpp_vci`, the tests of the C++ wrapper and the test of the samples, which `ctest` runs. `--config Release` and `-C Release` choose the configuration of a generator that holds several, such as Visual Studio, and change nothing with one that holds one. Add `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` to treat warnings as errors, as the CI does. To use the interface from another CMake project, add this repository with `add_subdirectory` and link the target `vehiqlabs::vci`. The options `VEHIQLABS_VCI_SAMPLE` (the C sample) and `VEHIQLABS_VCI_CPP_SAMPLE` (the C++ sample and the tests) are on when this repository is the top-level project and off when it is added to another one.
+This builds the plug-in `example_vci` (`.so`, `.dll` or `.dylib`), the static library `example_vci_static`, the C++ plug-in `example_cpp_vci`, the tests of the C++ wrapper and the test of the samples, which `ctest` runs. `--config Release` and `-C Release` choose the configuration of a generator that holds several, such as Visual Studio, and change nothing with one that holds one. Add `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` to treat warnings as errors, as the CI does. To use the interface from another CMake project, add this repository with `add_subdirectory` and link the target `vehiqlabs::vci`. The options `vehiqlabs_VCI_SAMPLE` (the C sample) and `vehiqlabs_VCI_CPP_SAMPLE` (the C++ sample and the tests) are on when this repository is the top-level project and off when it is added to another one. `vehiqlabs_VCI_STATIC_RUNTIME` (on) links the language runtime of the sample plug-ins statically, as a released plug-in does; the sanitizer builds turn it off, because a sanitizer in the host cannot read the type information of a runtime that a plug-in keeps hidden.
 
-Without CMake, one compiler command is enough; see [the C sample](docs/README.md#the-c-sample) and, for the C++ sample, [the C++ wrapper](docs/cpp.md#building).
+CI also runs `tools/format.sh` (clang-format 18 over `include/`, `sample/` and `tests/`), `tools/tidy.sh` (clang-tidy 18 over the same, the C sources with `tools/tidy-c.yaml`), `tools/coverage.sh` (every region, function, line and branch of the samples and of the C++ wrapper must run) and `tools/sanitizers.sh` (every test under AddressSanitizer and UndefinedBehaviorSanitizer, with clang and with GCC, and once with `-fno-exceptions -fno-rtti`). They need clang 18 with libc++, its runtime, llvm-cov and clang-tidy, and run on Linux.
+
+Without CMake, one compiler command is enough; see [Building the sample](docs/README.md#building-the-sample) and, for the C++ sample, [the C++ wrapper](docs/cpp.md#building).
 
 ## Versions and compatibility
 

@@ -1,8 +1,8 @@
 # The C++ wrapper
 
-`vehiqlabs_vci.hpp` lets a VCI maker write a plug-in in C++23. It is one header on top of `vehiqlabs_vci.h` and needs nothing else. The plug-in writes a class for its instance, one for its devices and one for the channels of each bus group it drives; the header fills the table of [the interface](abi.md) from them. The exported entry and every function of the table stay that C interface: no C++ type, name or exception crosses it, and every contract of [the interface](abi.md) and of the [bus groups](groups.md) holds unchanged.
+`vehiqlabs_vci.hpp` lets a VCI maker write a plug-in in C++23. It is a set of headers, `vehiqlabs_vci.hpp` and the `vehiqlabs_vci_*.hpp` it includes, on top of `vehiqlabs_vci.h`, and needs nothing else. The plug-in writes a class for its instance, one for its devices and one for the channels of each bus group it drives; the header fills the table of [the interface](abi.md) from them. The exported entry and every function of the table stay that C interface: no C++ type, name or exception crosses it, and every contract of [the interface](abi.md) and of the [bus groups](groups.md) holds unchanged.
 
-It needs C++23 with `std::expected`, and C++ exceptions: a build without them, such as with `-fno-exceptions`, is not supported. The CI of this repository builds it with GCC 13 on Ubuntu 24.04, the GCC of MSYS2 on Windows, the MSVC of the Visual Studio on the Windows Server 2025 runner and Apple clang on macOS 15. Clang before version 19 has `std::expected` only with libc++.
+It needs C++23 with `std::expected`. It works with and without C++ exceptions and needs no RTTI, so a plug-in may build with `-fno-exceptions -fno-rtti`; the CI of this repository runs every test in both modes. The CI of this repository builds it with GCC 13 on Ubuntu 24.04, the GCC of MSYS2 on Windows, the MSVC of the Visual Studio on the Windows Server 2025 runner and Apple clang on macOS 15. Clang before version 19 has `std::expected` only with libc++.
 
 ## An example
 
@@ -46,7 +46,7 @@ vehiqlabs_VCI_ENTRY(example_entry)
 }
 ```
 
-`sample/cpp/example_cpp_vci.cpp` is a complete plug-in written this way. It simulates two devices wired to each other on one high-speed CAN route, of two module types: `Example_Can` with `vehiqlabs_VCI_CAP_CAN_RETIME` and `Example_Can_Basic` without it, which the device class tells the header through `capabilities()`. Its configuration text may be `unplug-after=<n>`: after n frames on the bus both devices are gone, as if their cable was pulled, and their channels report `vehiqlabs_VCI_FAULT_LOST`. It has no K-line, no second route, no CAN FD, no identity and no `channel_flush`; [the C sample](README.md#the-c-sample) has the first four.
+`sample/cpp/` is a complete plug-in written this way, `example_cpp_vci`. Its device class tells the header through `capabilities()` which capabilities each of its two module types has, and its channels report a lost device; [the samples](README.md#the-samples) describe it next to the C sample.
 
 ## Members
 
@@ -86,7 +86,7 @@ A member has the name of the function of the table it serves, without the prefix
 
 ## Capabilities
 
-`capabilities` of the instance class is the `capabilities` field of the table. A bit with functions ([capabilities](abi.md#capabilities)) is declared exactly when the classes have the members of those functions, and anything else does not compile: a declared bit whose member is missing, a member whose bit is not declared, and a feature without its group. `vehiqlabs_VCI_CAP_FLUSH` concerns every channel: when it is declared, the channel class of each declared group has `flush()`, and with `vehiqlabs_VCI_CAP_ETHERNET` the IP socket class has it too. Only the functions of declared bits are in the table.
+`capabilities` of the instance class is the `capabilities` field of the table. A bit with functions ([capabilities](abi.md#capabilities)) is declared exactly when the classes have the members of those functions, and anything else does not compile: a declared bit whose member is missing, a member whose bit is not declared, a feature without its group, and a class that lacks a member every plug-in has. Each of these errors says in plain words what is missing and which member to add or bit to declare, such as `vehiqlabs_VCI_CAP_RESET is declared, so the device class needs: result reset()`; `tests/rejected.cmake` lists every message with the plug-in that triggers it. `vehiqlabs_VCI_CAP_FLUSH` concerns every channel: when it is declared, the channel class of each declared group has `flush()`, and with `vehiqlabs_VCI_CAP_ETHERNET` the IP socket class has it too. Only the functions of declared bits are in the table.
 
 A device class may have `std::uint64_t capabilities() const`, the capabilities of the device's module type. For a function whose bit that device lacks, the header answers `vehiqlabs_VCI_UNSUPPORTED` without calling the class, on the device and on its channels and sockets. Without the member, a device has every declared bit.
 
@@ -94,18 +94,18 @@ A device class may have `std::uint64_t capabilities() const`, the capabilities o
 
 - The instance handle and a device handle are the object of the class itself. A channel handle is an object of the header that owns the object of the channel class and keeps the capabilities of the device the channel was opened on; an IP socket keeps those of its Ethernet channel. A close function calls `close()` of the class when it has one and returns its result; in any case it then destroys the object, so its destructor releases the hardware. An open function that gives a null pointer answers `vehiqlabs_VCI_IO`.
 - The header calls the members on the threads the host uses for their functions ([threading](abi.md#threading)) and adds no lock and no state shared between calls; a class follows the same rules as a plug-in in C.
-- An exception that leaves a member becomes `vehiqlabs_VCI_IO`, because the interface defines no code of its own for a failure inside a plug-in and counts every value it does not define as `vehiqlabs_VCI_IO` ([results](abi.md#results)). An exception from `wake()` is dropped, because `channel_wake` returns nothing. A destructor does not throw.
+- With C++ exceptions, an exception that leaves a member becomes `vehiqlabs_VCI_IO`, because the interface defines no code of its own for a failure inside a plug-in and counts every value it does not define as `vehiqlabs_VCI_IO` ([results](abi.md#results)). An exception from `wake()` is dropped, because `channel_wake` returns nothing. A destructor does not throw. Without exceptions the header catches nothing, and a member reports every failure through its result.
 
 ## Text fields
 
-`vehiqlabs::vci::text` holds the text of a 64-byte field of a record. It accepts 1 to 63 printable ASCII characters without the apostrophe: a string literal is checked when the plug-in compiles (`text{"Example_Model"}`), and `text::of()` checks text at run time and gives no value for one that breaks the rule. `write()` fills a field with the text, its NUL and zeros after it. The firmware name, the one text that may be empty, stays all zero when it is empty.
+`vehiqlabs::vci::text` holds the text of a 64-byte field of a record; it is made explicitly from a string literal or by `text::of()`. It accepts 1 to 63 printable ASCII characters without the apostrophe: a string literal is checked when the plug-in compiles (`text{"Example_Model"}`), and `text::of()` checks text at run time and gives no value for one that breaks the rule. A literal that breaks the rule does not compile; the error names `a_text_holds_1_to_63_printable_ascii_characters_without_apostrophe`. `write()` fills a field with the text, its NUL and zeros after it. The firmware name, the one text that may be empty, stays all zero when it is empty.
 
 ## Building
 
-The C++ sample builds with CMake as the target `example_cpp_vci` (option `VEHIQLABS_VCI_CPP_SAMPLE`), together with the tests of the header that CTest runs: one calls every function of a table, the others are plug-ins that must not compile. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
+The C++ sample builds with CMake as the target `example_cpp_vci` (option `vehiqlabs_VCI_CPP_SAMPLE`), together with the tests that CTest runs: one calls every function of a table through the header, one loads both samples as a host does, and the others are plug-ins that must not compile, each checked for its message. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
 
 ```
-c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/cpp/example_cpp_vci.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 vehiqlabs-vci-check ./example_cpp_vci.so --partner 2
 ```
 
