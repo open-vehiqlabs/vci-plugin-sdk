@@ -252,11 +252,13 @@ jobs:
         run: sh tools/rust-coverage.sh
       - name: Run the tests of the crate under Miri
         run: cargo +nightly-2026-11-24 miri test --locked --manifest-path rust/vehiqlabs-vci/Cargo.toml --lib --test table
-      - name: Check that the Rust sample refuses a fact it cannot turn into a constant
+      - name: Check that the Rust sample refuses a fact it cannot turn into a constant, however the definition is spaced
         run: |
-          work=$(mktemp -d)
-          cp sample/example_devices.h sample/rust/Cargo.toml sample/rust/build.rs sample/rust/example_rust_vci.rs sample/rust/channel.rs sample/rust/can.rs "$work"/
-          echo '#define EXAMPLE_SHIFTED (1u << 2)' >> "$work/example_devices.h"
-          sed -i "s|path = \"../../rust/vehiqlabs-vci\"|path = \"$PWD/rust/vehiqlabs-vci\"|" "$work/Cargo.toml"
-          if cargo build --manifest-path "$work/Cargo.toml" > "$work/build.log" 2>&1; then echo "the sample built with a definition it cannot turn"; exit 1; fi
-          grep "cannot turn this definition into a Rust constant: #define EXAMPLE_SHIFTED" "$work/build.log"
+          for definition in '#define EXAMPLE_SHIFTED (1u << 2)' '#define\tEXAMPLE_SHIFTED (1u << 2)' '  #  define EXAMPLE_SHIFTED (1u << 2)'; do
+            work=$(mktemp -d)
+            cp sample/example_devices.h sample/rust/Cargo.toml sample/rust/build.rs sample/rust/example_rust_vci.rs sample/rust/channel.rs sample/rust/can.rs "$work"/
+            printf "$definition\n" >> "$work/example_devices.h"
+            sed -i "s|path = \"../../rust/vehiqlabs-vci\"|path = \"$PWD/rust/vehiqlabs-vci\"|" "$work/Cargo.toml"
+            if cargo build --manifest-path "$work/Cargo.toml" > "$work/build.log" 2>&1; then echo "the sample built with: $definition"; exit 1; fi
+            grep "cannot turn this definition into a Rust constant: .*EXAMPLE_SHIFTED" "$work/build.log"
+          done

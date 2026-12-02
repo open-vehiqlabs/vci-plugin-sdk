@@ -22,20 +22,20 @@ fn constant_of(name: &str, value: &str) -> Option<String> {
 	is_number.then(|| format!("pub const {name}: {kind} = {digits};\n"))
 }
 
+fn directive<'line>(line: &'line str, name: &str) -> Option<&'line str> {
+	let rest = line.trim_start().strip_prefix('#')?.trim_start().strip_prefix(name)?;
+	rest.starts_with(char::is_whitespace).then(|| rest.trim())
+}
+
 fn main() {
 	let facts = facts_file();
 	println!("cargo::rerun-if-changed={}", facts.display());
 	let text = fs::read_to_string(&facts).unwrap();
-	let guard = text
-		.lines()
-		.find_map(|line| line.strip_prefix("#ifndef "))
-		.unwrap_or_default()
-		.trim()
-		.to_owned();
+	let guard = text.lines().find_map(|line| directive(line, "ifndef")).unwrap_or_default().to_owned();
 	let mut constants = String::new();
 	for (number, line) in (1..).zip(text.lines()) {
-		let Some(definition) = line.strip_prefix("#define ") else { continue };
-		let (name, value) = definition.split_once(' ').unwrap_or((definition, ""));
+		let Some(definition) = directive(line, "define") else { continue };
+		let (name, value) = definition.split_once(char::is_whitespace).unwrap_or((definition, ""));
 		if name == guard {
 			continue;
 		}
