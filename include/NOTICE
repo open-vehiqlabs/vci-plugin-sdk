@@ -1,4 +1,4 @@
 vehiqlabs VCI plug-in interface
 Copyright 2026 vehiqlabs
 
-This header defines the vehiqlabs plug-in interface. It contains no text taken from any standard. Where names or values match a standard, they are used only so that the software can work with it.
+These headers define the vehiqlabs plug-in interface. They contain no text taken from any standard. Where names or values match a standard, they are used only so that the software can work with it.

@@ -27,7 +27,7 @@ The first device is of a full module type and the second of a basic one, which l
 
 | Sample | Full module type | Basic module type lacks | Buses and routes | Also shows |
 | --- | --- | --- | --- | --- |
-| `example_vci` | `Example_Loopback` | `vehiqlabs_VCI_CAP_IDENTITY`, `vehiqlabs_VCI_CAP_CAN_RETIME`, `vehiqlabs_VCI_CAP_UART_RETIME` | CAN with CAN FD on two routes of one controller, the K-line | an identity, `vehiqlabs_VCI_CAP_ROUTING` |
+| `example_vci` | `Example_Loopback` | `vehiqlabs_VCI_CAP_IDENTITY`, `vehiqlabs_VCI_CAP_CAN_RETIME`, `vehiqlabs_VCI_CAP_UART_FIVE_BAUD`, `vehiqlabs_VCI_CAP_UART_RETIME` | CAN with CAN FD on two routes of one controller, the K-line | an identity, `vehiqlabs_VCI_CAP_ROUTING` |
 | `example_cpp_vci` | `Example_Can` | `vehiqlabs_VCI_CAP_CAN_RETIME` | classic CAN on one route | `capabilities()` of the wrapper, a lost device |
 
 Both allow one instance at a time and answer a second entry with `vehiqlabs_VCI_IN_USE`. The configuration text of `example_cpp_vci` may be `unplug-after=<n>`: after n frames on the bus both devices are gone, as if their cable was pulled, and their channels report `vehiqlabs_VCI_FAULT_LOST`.

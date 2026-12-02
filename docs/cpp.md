@@ -82,7 +82,7 @@ A member has the name of the function of the table it serves, without the prefix
 - The instance class also has `capabilities` and `open()`. Each entry calls `open()` with the host record and the configuration text and fills a new table; an instance that cannot exist twice answers `vehiqlabs_VCI_IN_USE` there.
 - A member that returns a result code returns `result`, a code of the interface. A member that gives a value returns `answer<T>`, which is `std::expected<T, result>`; a member that opens an object returns `opening<T>`, an `answer` of a `std::unique_ptr<T>`. A listing returns a sized range of records, such as an array, a `std::span` or a `std::vector`, or an `answer` of one. A receive function writes into the `std::span` it is given and returns the number of events it wrote.
 - A sending member, `transmit()` or `send()`, gets the host's `driver_status` word as a reference that the header has set to 0, so the word is always written. `set_activation()` of the Ethernet channel class gets the value of `set_ethernet_activation` as a `bool`; a value above 1 is `vehiqlabs_VCI_INVALID` without a call.
-- Apart from `driver_status`, the header writes a record, a value, a count or a handle to the host only when the member answers `vehiqlabs_VCI_OK`, and it writes a listing as [listings](abi.md#listings) state.
+- Apart from `driver_status`, the header writes a record, a value, a count or a handle to the host only when the member answers `vehiqlabs_VCI_OK`, and it writes a listing as [listings](abi.md#listings) state. An `answer` or `opening` whose error is `vehiqlabs_VCI_OK` is no answer: the header passes `vehiqlabs_VCI_IO` on and writes nothing.
 
 ## Capabilities
 
@@ -105,7 +105,7 @@ A device class may have `std::uint64_t capabilities() const`, the capabilities o
 The C++ sample builds with CMake as the target `example_cpp_vci` (option `vehiqlabs_VCI_CPP_SAMPLE`), together with the tests that CTest runs: one calls every function of a table through the header, the contract test and the sample test load both samples as a host does ([the samples](README.md#the-samples)), and the others are plug-ins that must not compile, each checked for its message. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
 
 ```
-c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude -Isample sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 ./contract ./example_cpp_vci.so --partner 2
 ```
 
