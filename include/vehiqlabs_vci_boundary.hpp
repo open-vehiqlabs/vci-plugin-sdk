@@ -36,12 +36,17 @@ namespace vehiqlabs::vci::detail {
 #endif
 	}
 
+	constexpr result failure_of(result error) noexcept
+	{
+		return error == vehiqlabs_VCI_OK ? vehiqlabs_VCI_IO : error;
+	}
+
 	template <class Record, class Listed>
 	result list(const Listed& listed, Record* out, std::uint32_t capacity, std::uint32_t* count)
 	{
 		if constexpr (expected_of<std::remove_cvref_t<Listed>>::value) {
 			if (!listed)
-				return listed.error();
+				return failure_of(listed.error());
 			return list<Record>(*listed, out, capacity, count);
 		}
 		else {
@@ -63,7 +68,7 @@ namespace vehiqlabs::vci::detail {
 	result give(answer<T> given, T* out)
 	{
 		if (!given)
-			return given.error();
+			return failure_of(given.error());
 		*out = *std::move(given);
 		return vehiqlabs_VCI_OK;
 	}
@@ -71,7 +76,7 @@ namespace vehiqlabs::vci::detail {
 	inline result received(answer<std::size_t> taken, std::uint32_t capacity, std::uint32_t* count)
 	{
 		if (!taken)
-			return taken.error();
+			return failure_of(taken.error());
 		if (*taken > capacity)
 			return vehiqlabs_VCI_IO;
 		*count = static_cast<std::uint32_t>(*taken);
@@ -164,7 +169,7 @@ namespace vehiqlabs::vci::detail {
 						vehiqlabs_vci_channel_info* info)
 	{
 		if (!opened)
-			return opened.error();
+			return failure_of(opened.error());
 		if (*opened == nullptr)
 			return vehiqlabs_VCI_IO;
 		using opened_class = typename opened_of<Opened>::type;

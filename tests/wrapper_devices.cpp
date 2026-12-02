@@ -54,6 +54,7 @@ namespace wrapper_test {
 		expect(table.ignition_state(first, 1, &value) == vehiqlabs_VCI_OK && value == vehiqlabs_VCI_IGNITION_ON, "ignition");
 		value = 77;
 		expect(table.ignition_state(first, 2, &value) == vehiqlabs_VCI_INVALID && value == 77, "a refused value writes nothing");
+		expect(table.ignition_state(first, 3, &value) == vehiqlabs_VCI_IO && value == 77, "an error of vehiqlabs_VCI_OK is IO and writes nothing");
 		vehiqlabs_vci_device_identity identity{};
 		expect(table.device_identity(first, &identity) == vehiqlabs_VCI_OK && std::string_view{identity.serial} == "SERIAL-1", "identity");
 		vehiqlabs_vci_challenge challenge{};

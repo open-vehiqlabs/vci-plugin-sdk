@@ -131,7 +131,7 @@ namespace vehiqlabs::vci::detail {
 			return guarded([host, table, &config]() -> result {
 				opening<I> opened = I::open(*host, *config);
 				if (!opened)
-					return opened.error();
+					return failure_of(opened.error());
 				if (*opened == nullptr)
 					return vehiqlabs_VCI_IO;
 				const vehiqlabs_vci_table own = table_of(opened->get());

@@ -56,6 +56,8 @@ namespace wrapper_test {
 
 		answer<std::uint32_t> ignition_state(std::uint32_t pin)
 		{
+			if (pin == 3)
+				return std::unexpected{vehiqlabs_VCI_OK};
 			if (pin != 1)
 				return std::unexpected{vehiqlabs_VCI_INVALID};
 			return vehiqlabs_VCI_IGNITION_ON;

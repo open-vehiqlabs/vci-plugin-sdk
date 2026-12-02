@@ -81,7 +81,7 @@ namespace vehiqlabs::vci::detail {
 				vehiqlabs_vci_device_info filled{};
 				auto opened = object_of<I>(instance).device_open(key, filled);
 				if (!opened)
-					return opened.error();
+					return failure_of(opened.error());
 				if (*opened == nullptr)
 					return vehiqlabs_VCI_IO;
 				*info = filled;
