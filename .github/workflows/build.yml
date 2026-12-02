@@ -23,6 +23,9 @@ jobs:
           minor=$(sed -n 's/^#define vehiqlabs_VCI_ABI_MINOR \([0-9]*\)u$/\1/p' include/vehiqlabs_vci_base.h)
           version=$(sed -n 's/^project(vehiqlabs_vci VERSION \([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' CMakeLists.txt)
           grep -q "^## $version - " CHANGELOG.md || { echo "CHANGELOG.md has no entry for $version"; exit 1; }
+          for manifest in rust/vehiqlabs-vci/Cargo.toml sample/rust/Cargo.toml; do
+            grep -qx "version = \"$version\"" "$manifest" || { echo "$manifest does not have version $version"; exit 1; }
+          done
           sed -n "/^## $version - /,/^- /p" CHANGELOG.md | grep -q "ABI $major\.$minor\b" || { echo "The changelog entry of $version does not name ABI $major.$minor"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1
@@ -40,6 +43,8 @@ jobs:
           c++ -std=c++23 -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude tests/contract*.cpp -o contract -ldl -pthread
           ./contract ./example_vci.so --partner 2
           ./contract ./example_cpp_vci.so --partner 2
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install
       - name: Follow the quick start
         run: sh tools/quickstart.sh
       - name: Check the exported entry
@@ -133,7 +138,7 @@ jobs:
 
   macos:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,3 +153,98 @@ jobs:
         run: |
           nm -gU build/example_vci.dylib | grep -w _vehiqlabs_vci_entry
           nm -gU build/example_cpp_vci.dylib | grep -w _vehiqlabs_vci_entry
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 60 || 30 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Check the format
+        run: |
+          cargo fmt --check --manifest-path rust/vehiqlabs-vci/Cargo.toml
+          cargo fmt --check --manifest-path sample/rust/Cargo.toml
+      - name: Run clippy with the pedantic lints
+        run: |
+          cargo clippy --locked --all-targets --manifest-path rust/vehiqlabs-vci/Cargo.toml -- -D warnings
+          cargo clippy --locked --all-targets --manifest-path sample/rust/Cargo.toml -- -D warnings
+      - name: Run the tests of the crate, the layout test and the plug-ins that must not compile included
+        run: cargo test --locked --manifest-path rust/vehiqlabs-vci/Cargo.toml
+      - name: Run the contract test and the sample test against the Rust sample
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -Dvehiqlabs_VCI_RUST_SAMPLE=ON
+          cmake --build build --config Release --target example_rust_vci vehiqlabs_vci_contract_test vehiqlabs_vci_samples_test
+          ctest --test-dir build -C Release -R example_rust_vci --output-on-failure
+      - name: Check the exported entry on Linux
+        if: runner.os == 'Linux'
+        run: |
+          exported=$(nm -D --defined-only build/cargo/release/libexample_rust_vci.so | awk '{print $3}')
+          [ "$exported" = vehiqlabs_vci_entry ] || { echo "the plug-in exports: $exported"; exit 1; }
+      - name: Check the exported entry on macOS
+        if: runner.os == 'macOS'
+        run: |
+          exported=$(nm -gU build/cargo/release/libexample_rust_vci.dylib | awk '{print $3}')
+          [ "$exported" = _vehiqlabs_vci_entry ] || { echo "the plug-in exports: $exported"; exit 1; }
+      - name: Check the exported entry and the imports with MSVC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $plugin = 'build\cargo\release\example_rust_vci.dll'
+          $exports = & $dumpbin /nologo /exports $plugin
+          $exports
+          if (-not ($exports -match '^\s*1 number of names\s*$') -or -not ($exports -match '\svehiqlabs_vci_entry\s*$')) { exit 1 }
+          $imports = & $dumpbin /nologo /dependents $plugin | Select-String -Pattern '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Line.Trim() }
+          $imports
+          $system = 'KERNEL32.dll', 'ntdll.dll', 'api-ms-win-core-synch-l1-2-0.dll'
+          if ($imports | Where-Object { $_ -notin $system }) { exit 1 }
+      - name: Build the Rust sample as a static library for iOS
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-ios
+          cargo rustc --locked --release --features static --crate-type staticlib --target aarch64-apple-ios --manifest-path sample/rust/Cargo.toml
+          symbols=$(nm -gU sample/rust/target/aarch64-apple-ios/release/libexample_rust_vci.a 2>/dev/null | awk '{print $3}')
+          echo "$symbols" | grep -qx _example_rust_vci_entry || { echo "the static library has no _example_rust_vci_entry"; exit 1; }
+          ! echo "$symbols" | grep -qx _vehiqlabs_vci_entry || { echo "the static library defines _vehiqlabs_vci_entry"; exit 1; }
+      - name: Build the Rust sample for Android
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add aarch64-linux-android
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$tools/aarch64-linux-android24-clang" cargo build --locked --release --target aarch64-linux-android --manifest-path sample/rust/Cargo.toml
+          exported=$("$tools/llvm-nm" -D --defined-only sample/rust/target/aarch64-linux-android/release/libexample_rust_vci.so | awk '{print $3}')
+          [ "$exported" = vehiqlabs_vci_entry ] || { echo "the plug-in exports: $exported"; exit 1; }
+
+  rust-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain of rust-toolchain.toml with llvm-tools, Rust 1.85 and the nightly toolchain with Miri
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools
+          rustup toolchain install 1.85.0 --profile minimal
+          rustup toolchain install nightly-2026-11-24 --profile minimal --component miri,rust-src
+          cargo install --locked cargo-llvm-cov@0.9.2
+      - name: Build and test with Rust 1.85, the stated minimum
+        run: |
+          cargo +1.85.0 test --locked --manifest-path rust/vehiqlabs-vci/Cargo.toml --lib --test table
+          cargo +1.85.0 build --locked --manifest-path sample/rust/Cargo.toml
+      - name: Require full coverage of the crate and the Rust sample
+        run: sh tools/rust-coverage.sh
+      - name: Run the tests of the crate under Miri
+        run: cargo +nightly-2026-11-24 miri test --locked --manifest-path rust/vehiqlabs-vci/Cargo.toml --lib --test table
