@@ -9,7 +9,7 @@ This page takes a VCI maker from nothing to a plug-in that loads, in five steps.
 | C11 | `sample/example_vci.h`, `sample/example_vci.c`, `sample/channel.c`, `sample/lock.c`, `sample/exports.def` and `sample/can.c` or `sample/uart.c` or both | `include/` as it is |
 | C++23 | `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` | `include/` as it is |
 
-Both samples include `sample/example_devices.h`, the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace it with the facts of your hardware.
+Both samples include `sample/example_devices.h`, the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace it with a header of the facts of your hardware; nothing else needs it, and the contract test of step 5 learns those facts from your plug-in. [Modelling common devices](abi.md#modelling-common-devices) shows the routes of a CAN adapter with one or two ports and of a K-line.
 
 The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking, and `can.c` or `can.cpp` checks setups and frames and moves them.
 
@@ -26,8 +26,8 @@ Each function of the table has one job; [the interface](abi.md) and [the bus gro
 | the entry | refuse a null or too short host record or table with `vehiqlabs_VCI_INVALID` and another ABI version with `vehiqlabs_VCI_UNSUPPORTED`, then fill the table |
 | `module_types`, `module_routes`, `devices` | list what the hardware is and where its controllers reach the connector; report the total even when the array is shorter |
 | `device_open`, `device_close` | open the USB, network or serial connection to one device, close it |
-| `can_check`, `can_open` | answer `vehiqlabs_VCI_INVALID` for a setup that breaks the contract, `vehiqlabs_VCI_UNSUPPORTED` for one the hardware cannot run, then switch the pins and start the controller |
-| `can_transmit` | hand the frame to the hardware and answer `vehiqlabs_VCI_BUSY` when the hardware or the event queue has no room for everything the frame can produce |
+| `can_check`, `can_open` | answer `vehiqlabs_VCI_INVALID` for a setup that breaks the contract, `vehiqlabs_VCI_UNSUPPORTED` for one the hardware cannot run, such as a rate it cannot set, then switch the pins and start the controller |
+| `can_transmit` | hand the frame to the hardware, write its status word to `driver_status` (0 when it has none) and answer `vehiqlabs_VCI_BUSY` when the hardware or the event queue has no room for everything the frame can produce |
 | `can_receive`, `channel_wait`, `channel_wake` | give the events the hardware reported, each with the hardware's timestamp, and let a waiting thread sleep until one is ready |
 | `channel_close` | stop the controller and release the pins |
 
@@ -42,15 +42,27 @@ cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude -Isample yours/*.c -
 c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude -Isample yours/*.cpp -o yours_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 ```
 
-On macOS use the same commands with `.dylib`. On Windows with MinGW-w64 add your copy of `exports.def` and `-static`; with MSVC compile with `/std:c11` or `/std:c++latest`, link the runtime statically with `/MT` and add the `.def` file. A plug-in exports one symbol, `vehiqlabs_vci_entry`, and depends on no library outside the operating system.
+On macOS use the same commands with `.dylib`. On Windows with MinGW-w64 add `-static`; with MSVC compile with `/std:c11` or `/std:c++latest` and link the runtime statically with `/MT`. `vehiqlabs_VCI_ENTRY` already exports the entry under its plain name; only a plug-in for 32-bit x86 Windows also needs your copy of `exports.def` ([entry and loading](abi.md#entry-and-loading)). A plug-in exports one symbol, `vehiqlabs_vci_entry`, and depends on no library outside the operating system.
 
 ## 5. Check
 
-`tests/samples.cpp` and the `tests/samples_*.cpp` beside it are a host that loads a plug-in through its entry and checks every path the samples declare. Copy them with `tests/samples.hpp`, replace the rows of the table `samples` in `tests/samples.cpp` with the facts of your plug-in and run it against your library:
+The contract test in `tests/contract.cpp` and the `tests/contract_*.cpp` beside it is a host that loads a plug-in through its entry and checks what [the interface](abi.md) and [the bus groups](groups.md) promise. It learns the module types, routes, devices, capabilities and rates from the plug-in, so you change nothing in it. Build it once and run it against your library:
 
 ```
-c++ -std=c++23 -Iinclude -Isample tests/samples*.cpp -o host -ldl
-./host ./yours_vci.so yours_vci
+c++ -std=c++23 -Iinclude tests/contract*.cpp -o contract -ldl -pthread
+./contract ./yours_vci.so --partner-controller 1
 ```
 
-Then run [the conformance kit](check.md) on a bench, and send the plug-in for [signing](signature.md).
+With MSVC: `cl /std:c++latest /EHsc /Iinclude tests\contract*.cpp /Fecontract.exe`. Its options:
+
+| Option | Meaning |
+| --- | --- |
+| `--device <key>` | the device to test; default: the first available one |
+| `--partner <key>` | another device of the plug-in, wired to the tested one on the same pins |
+| `--partner-controller <n>` | a controller of the tested device wired to the tested controller, such as the second port of a two-port adapter looped to the first |
+| `--acknowledged` | another node on the bus acknowledges every frame, so no frame is given up |
+| `--config <text>` | the configuration text passed to the plug-in |
+
+Without a partner it checks everything but the frames and characters that travel between two channels. It prints `PASS` or `SKIP` for each step and `FAIL` for each broken rule, stops at the first step that fails and exits with 0 when every step passed, 1 when one failed and 2 when the plug-in does not load or an option is wrong. The samples' own choices, which `tests/samples*.cpp` checks, are not rules for your plug-in ([the samples](README.md#the-samples)).
+
+Then, as a registered developer, run [the conformance kit](check.md), which checks the rest of the contract, on a bench, and send the plug-in for [signing](signature.md).

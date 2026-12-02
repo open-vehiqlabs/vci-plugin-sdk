@@ -1,6 +1,6 @@
 # The conformance kit
 
-`vehiqlabs-vci-check` loads a plug-in, drives it through every function of this contract and reports each check as `PASS`, `FAIL` with the first fault it saw, or `SKIP` with the reason it could not run. It ends with the counts and exits with 0 when no check failed, 1 when one failed and 2 when the plug-in could not be loaded or the options are wrong. It contains no protocol and judges only this contract. It is delivered as a built program. Every value it sets up is neutral: the rates it uses come from the routes the plug-in declares, and no value is a default of a diagnostic protocol.
+`vehiqlabs-vci-check` loads a plug-in, drives it through every function of this contract and reports each check as `PASS`, `FAIL` with the first fault it saw, or `SKIP` with the reason it could not run. It ends with the counts and exits with 0 when no check failed, 1 when one failed and 2 when the plug-in could not be loaded or the options are wrong. It contains no protocol and judges only this contract. It is delivered as a built program to registered developers only ([getting the kit](README.md#getting-the-kit)); the commands on this page run only with it. What this SDK itself offers is the contract test in `tests/`, which checks a part of the same contract and runs on any plug-in ([quick start](quickstart.md#5-check)). Every value the kit sets up is neutral: the rates it uses come from the routes the plug-in declares, and no value is a default of a diagnostic protocol.
 
 ```
 vehiqlabs-vci-check <plug-in file> [--config <text>] [--device <key>] [--partner <key>] [--acknowledged] [--operator]
@@ -10,7 +10,7 @@ vehiqlabs-vci-check <plug-in file> [--config <text>] [--device <key>] [--partner
 | --- | --- |
 | `--config` | the configuration text passed to the plug-in in the host record: UTF-8, at most 4095 bytes |
 | `--device` | the key of the device to test (decimal or `0x` hexadecimal); default: the first available device |
-| `--partner` | the key of a second device of the plug-in that is wired to the tested one on the same pins; frames, characters and datagrams sent by one must arrive at the other |
+| `--partner` | the key of another device of the plug-in, wired bus to bus to the tested device: the kit opens on it a route with the same bus, connector and pins as the tested route, with the same setup, and frames, characters and datagrams sent by one must arrive at the other. The partner cannot be the tested device, so the kit cannot pair two controllers of one device, such as the two ports of an adapter looped to each other; the contract test of this SDK can, with `--partner-controller` |
 | `--acknowledged` | another node on the CAN bus acknowledges frames, so every frame sent must come back as an echo |
 | `--operator` | a person is present to unplug and replug the device when asked |
 

@@ -102,11 +102,11 @@ A device class may have `std::uint64_t capabilities() const`, the capabilities o
 
 ## Building
 
-The C++ sample builds with CMake as the target `example_cpp_vci` (option `vehiqlabs_VCI_CPP_SAMPLE`), together with the tests that CTest runs: one calls every function of a table through the header, one loads both samples as a host does, and the others are plug-ins that must not compile, each checked for its message. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
+The C++ sample builds with CMake as the target `example_cpp_vci` (option `vehiqlabs_VCI_CPP_SAMPLE`), together with the tests that CTest runs: one calls every function of a table through the header, the contract test and the sample test load both samples as a host does ([the samples](README.md#the-samples)), and the others are plug-ins that must not compile, each checked for its message. A plug-in links its language runtime statically: `/MT` with MSVC, `-static` with MinGW-w64, and on Linux `-static-libstdc++ -static-libgcc` with `-Wl,--exclude-libs,ALL`, which keeps the symbols of the runtime hidden. On Linux:
 
 ```
 c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
-vehiqlabs-vci-check ./example_cpp_vci.so --partner 2
+./contract ./example_cpp_vci.so --partner 2
 ```
 
-On Windows add `sample/exports.def`.
+The second line runs the contract test, built as [building the sample](README.md#building-the-sample) shows. For 32-bit x86 Windows add `sample/exports.def`.
