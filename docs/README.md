@@ -36,4 +36,6 @@ Then run the kit on it with its second simulated device as partner:
 vehiqlabs-vci-check ./example_vci.so --partner 2
 ```
 
+`tests/samples.cpp` loads both sample plug-ins through their entry as a host does and checks every path they declare; CTest runs it.
+
 The C++ sample builds as [the C++ wrapper](cpp.md#building) describes.

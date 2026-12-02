@@ -63,6 +63,16 @@ if(VEHIQLABS_VCI_CPP_SAMPLE)
 	vehiqlabs_vci_target(vehiqlabs_vci_wrapper_test)
 	add_test(NAME vehiqlabs_vci_wrapper COMMAND vehiqlabs_vci_wrapper_test)
 
+	if(VEHIQLABS_VCI_SAMPLE)
+		add_executable(vehiqlabs_vci_samples_test tests/samples.cpp)
+		vehiqlabs_vci_target(vehiqlabs_vci_samples_test)
+		target_link_libraries(vehiqlabs_vci_samples_test PRIVATE ${CMAKE_DL_LIBS})
+		add_dependencies(vehiqlabs_vci_samples_test example_vci example_cpp_vci)
+		foreach(plugin example_vci example_cpp_vci)
+			add_test(NAME ${plugin} COMMAND vehiqlabs_vci_samples_test $<TARGET_FILE:${plugin}> ${plugin})
+		endforeach()
+	endif()
+
 	add_library(vehiqlabs_vci_accepted OBJECT tests/rejected.cpp)
 	vehiqlabs_vci_target(vehiqlabs_vci_accepted)
 
