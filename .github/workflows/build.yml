@@ -31,12 +31,12 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
-      - name: Run the tests of the C++ wrapper
+      - name: Run the tests
         run: ctest --test-dir build --output-on-failure
       - name: Build with the documented compiler commands
         run: |
           cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
-          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/cpp/example_cpp_vci.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
       - name: Check the exported entry
         run: |
           nm -D --defined-only build/example_vci.so | grep -w vehiqlabs_vci_entry
@@ -46,9 +46,31 @@ jobs:
             [ "$exported" = vehiqlabs_vci_entry ] || { echo "$plugin exports: $exported"; exit 1; }
           done
 
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install clang, libc++, the clang runtime, llvm-cov, clang-format and clang-tidy
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 libc++-18-dev libc++abi-18-dev libclang-rt-18-dev llvm-18 clang-format-18 clang-tidy-18
+      - name: Check the format of include, sample and tests with clang-format
+        run: sh tools/format.sh
+      - name: Check include, sample and tests with clang-tidy
+        run: sh tools/tidy.sh
+      - name: Require full coverage of the samples and the C++ wrapper
+        run: sh tools/coverage.sh
+      - name: Run every test under AddressSanitizer and UndefinedBehaviorSanitizer with clang
+        run: sh tools/sanitizers.sh clang
+      - name: Run every test without exceptions and without RTTI, under the same sanitizers
+        run: sh tools/sanitizers.sh clang -fno-exceptions -fno-rtti
+      - name: Run every test under AddressSanitizer and UndefinedBehaviorSanitizer with GCC
+        run: sh tools/sanitizers.sh gcc
+
   windows:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         shell: msys2 {0}
@@ -69,7 +91,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
-      - name: Run the tests of the C++ wrapper
+      - name: Run the tests
         run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
         run: |
@@ -78,7 +100,7 @@ jobs:
 
   windows-msvc:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +109,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build --config Release
-      - name: Run the tests of the C++ wrapper
+      - name: Run the tests
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Check the exported entry
         run: |
@@ -113,7 +135,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
-      - name: Run the tests of the C++ wrapper
+      - name: Run the tests
         run: ctest --test-dir build --output-on-failure
       - name: Check the exported entry
         run: |

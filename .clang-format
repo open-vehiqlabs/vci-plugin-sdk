@@ -1,0 +1,23 @@
+BasedOnStyle: Microsoft
+BreakBeforeBraces: Stroustrup
+UseTab: Always
+ColumnLimit: 155
+PointerAlignment: Left
+AccessModifierOffset: -4
+AlwaysBreakTemplateDeclarations: Yes
+NamespaceIndentation: All
+FixNamespaceComments: false
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"[^/]+"$'
+    Priority: 1
+  - Regex: '^"[^/]+/[^/]+"$'
+    Priority: 2
+  - Regex: '^".+"$'
+    Priority: 3
+  - Regex: '^<.+\.h>$'
+    Priority: 4
+  - Regex: '^<.+>$'
+    Priority: 5
+SortIncludes: CaseSensitive
+RemoveBracesLLVM: true

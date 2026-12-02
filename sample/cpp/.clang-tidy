@@ -1,0 +1,4 @@
+InheritParentConfig: true
+HeaderFilterRegex: '.*/(sample|tests)/.*\.hpp'
+CheckOptions:
+  readability-identifier-naming.ClassCase: CamelCase
