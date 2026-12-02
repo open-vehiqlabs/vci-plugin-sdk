@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_IDENTITY is declared, so the device `Gadget` needs: impl Identity { fn identity(&self) -> Result<vehiqlabs_vci_device_identity> }
+ --> tests/rejected/identity_without_identity.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().identity());
+  |                                   ^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `Identity` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `Capabilities::<I>::identity`
+ --> src/capabilities/mod.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn identity(mut self) -> Self
+  |     where
+  |         I::Device: Identity,
+  |                    ^^^^^^^^ required by this bound in `Capabilities::<I>::identity`

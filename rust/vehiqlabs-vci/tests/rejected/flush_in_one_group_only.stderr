@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: vehiqlabs_VCI_CAP_FLUSH is declared, so the UART channel flushes too: add .uart_flush()
+ --> tests/rejected/base/plugin.rs
+  |
+  |         vehiqlabs_vci::entry!(Plugin, rejected_entry);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+  |
+ ::: tests/rejected/flush_in_one_group_only.rs:7:1
+  |
+7 | plugin!(Capabilities::new().can().can_flush().uart());
+  | ----------------------------------------------------- in this macro invocation
+  |
+note: inside `Capabilities::<Plugin>::checked`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/capabilities/mod.rs
+  |
+  | /         assert!(
+  | |             unflushed & vehiqlabs_VCI_CAP_UART == 0,
+  | |             "vehiqlabs_VCI_CAP_FLUSH is declared, so the UART channel flushes too: add .uart_flush()"
+  | |         );
+  | |_________- in this macro invocation

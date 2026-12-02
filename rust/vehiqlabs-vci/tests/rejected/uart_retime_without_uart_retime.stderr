@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_UART_RETIME is declared, so the channel `Line` needs: impl UartRetime { fn set_baud_rate(&self, baud_rate: u32) -> Result }
+ --> tests/rejected/uart_retime_without_uart_retime.rs:5:36
+  |
+5 | plugin!(Capabilities::new().uart().uart_retime());
+  |                                    ^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `UartRetime` is not implemented for `Line`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Line;
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::uart::<impl Capabilities<I>>::uart_retime`
+ --> src/capabilities/uart.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn uart_retime(mut self) -> Self
+...
+  |         UartOf<I>: UartRetime,
+  |                    ^^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::uart::<impl Capabilities<I>>::uart_retime`

@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_FLUSH is declared, so the channel `Line` needs: impl Flush { fn flush(&self) -> Result }
+ --> tests/rejected/can_flush_without_flush.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().can_flush());
+  |                                   ^^^^^^^^^ this channel has no flush
+  |
+help: the trait `Flush` is not implemented for `Line`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Line;
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_flush`
+ --> src/capabilities/can.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn can_flush(mut self) -> Self
+...
+  |         CanOf<I>: Flush,
+  |                   ^^^^^ required by this bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_flush`

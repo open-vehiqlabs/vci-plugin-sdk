@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_RESET is declared, so the device `Gadget` needs: impl Reset { fn reset(&mut self) -> Result }
+ --> tests/rejected/reset_without_reset.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().reset());
+  |                                   ^^^^^ unsatisfied trait bound
+  |
+help: the trait `Reset` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `Capabilities::<I>::reset`
+ --> src/capabilities/mod.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn reset(mut self) -> Self
+  |     where
+  |         I::Device: Reset,
+  |                    ^^^^^ required by this bound in `Capabilities::<I>::reset`

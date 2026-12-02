@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION needs vehiqlabs_VCI_CAP_ETHERNET: add .ethernet()
+  --> tests/rejected/base/plugin.rs
+   |
+   |         vehiqlabs_vci::entry!(Plugin, rejected_entry);
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+   |
+  ::: tests/rejected/ethernet_activation_without_ethernet.rs:11:1
+   |
+11 | plugin!(Capabilities::new().can().ethernet_activation());
+   | -------------------------------------------------------- in this macro invocation
+   |
+note: inside `Capabilities::<Plugin>::checked`
+  --> $RUST/core/src/panic.rs
+   |
+   = note: the failure occurred here
+   |
+  ::: src/capabilities/mod.rs
+   |
+   | /         assert!(
+   | |             !lacks(bits, vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION, vehiqlabs_VCI_CAP_ETHERNET),
+   | |             "vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION needs vehiqlabs_VCI_CAP_ETHERNET: add .ethernet()"
+   | |         );
+   | |_________- in this macro invocation

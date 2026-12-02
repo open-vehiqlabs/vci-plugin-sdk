@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_IGNITION is declared, so the device `Gadget` needs: impl Ignition { fn ignition_state(&self, pin: u32) -> Result<u32> }
+ --> tests/rejected/ignition_without_ignition.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().ignition());
+  |                                   ^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `Ignition` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `Capabilities::<I>::ignition`
+ --> src/capabilities/mod.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn ignition(mut self) -> Self
+  |     where
+  |         I::Device: Ignition,
+  |                    ^^^^^^^^ required by this bound in `Capabilities::<I>::ignition`

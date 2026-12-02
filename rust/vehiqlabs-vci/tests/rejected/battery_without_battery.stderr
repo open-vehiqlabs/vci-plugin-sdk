@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_BATTERY is declared, so the device `Gadget` needs: impl Battery { fn battery_voltage(&self) -> Result<u32> }
+ --> tests/rejected/battery_without_battery.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().battery());
+  |                                   ^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `Battery` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `Capabilities::<I>::battery`
+ --> src/capabilities/mod.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn battery(mut self) -> Self
+  |     where
+  |         I::Device: Battery,
+  |                    ^^^^^^^ required by this bound in `Capabilities::<I>::battery`

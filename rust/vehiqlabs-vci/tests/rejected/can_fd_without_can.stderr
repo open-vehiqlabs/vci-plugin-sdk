@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: vehiqlabs_VCI_CAP_CAN_FD needs vehiqlabs_VCI_CAP_CAN: add .can()
+ --> tests/rejected/base/plugin.rs
+  |
+  |         vehiqlabs_vci::entry!(Plugin, rejected_entry);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+  |
+ ::: tests/rejected/can_fd_without_can.rs:3:1
+  |
+3 | plugin!(Capabilities::new().can_fd());
+  | ------------------------------------- in this macro invocation
+  |
+note: inside `Capabilities::<Plugin>::checked`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/capabilities/mod.rs
+  |
+  | /         assert!(
+  | |             !lacks(bits, vehiqlabs_VCI_CAP_CAN_FD, vehiqlabs_VCI_CAP_CAN),
+  | |             "vehiqlabs_VCI_CAP_CAN_FD needs vehiqlabs_VCI_CAP_CAN: add .can()"
+  | |         );
+  | |_________- in this macro invocation

@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_ETHERNET_ACTIVATION is declared, so the channel `Line` needs: impl EthernetActivation { fn set_activation(&self, is_active: bool) -> Result }
+ --> tests/rejected/ethernet_activation_without_ethernet_activation.rs:5:40
+  |
+5 | plugin!(Capabilities::new().ethernet().ethernet_activation());
+  |                                        ^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `EthernetActivation` is not implemented for `Line`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Line;
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::ethernet::<impl Capabilities<I>>::ethernet_activation`
+ --> src/capabilities/ethernet.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn ethernet_activation(mut self) -> Self
+...
+  |         EthernetOf<I>: EthernetActivation,
+  |                        ^^^^^^^^^^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::ethernet::<impl Capabilities<I>>::ethernet_activation`

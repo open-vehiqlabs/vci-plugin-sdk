@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_CAN_RUNNING is declared, so the device `Gadget` needs: impl CanRunning { fn can_running(&self, setup: &mut vehiqlabs_vci_can_setup) -> Result }
+ --> tests/rejected/can_running_without_can_running.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().can_running());
+  |                                   ^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `CanRunning` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_running`
+ --> src/capabilities/can.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn can_running(mut self) -> Self
+  |     where
+  |         I::Device: CanRunning,
+  |                    ^^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_running`

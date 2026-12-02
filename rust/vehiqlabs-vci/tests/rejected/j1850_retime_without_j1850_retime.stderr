@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_J1850_RETIME is declared, so the channel `Line` needs: impl J1850Retime { fn set_bit_rate(&self, bit_rate: u32) -> Result }
+ --> tests/rejected/j1850_retime_without_j1850_retime.rs:5:37
+  |
+5 | plugin!(Capabilities::new().j1850().j1850_retime());
+  |                                     ^^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `J1850Retime` is not implemented for `Line`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Line;
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::j1850::<impl Capabilities<I>>::j1850_retime`
+ --> src/capabilities/j1850.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn j1850_retime(mut self) -> Self
+...
+  |         J1850Of<I>: J1850Retime,
+  |                     ^^^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::j1850::<impl Capabilities<I>>::j1850_retime`

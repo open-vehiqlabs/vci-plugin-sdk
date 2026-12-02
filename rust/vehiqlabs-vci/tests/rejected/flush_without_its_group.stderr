@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: a channel flushes in a group that is not declared: add .can() for .can_flush(), and so on
+  --> tests/rejected/base/plugin.rs
+   |
+   |         vehiqlabs_vci::entry!(Plugin, rejected_entry);
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+   |
+  ::: tests/rejected/flush_without_its_group.rs:10:1
+   |
+10 | plugin!(Capabilities::new().routing().can_flush());
+   | -------------------------------------------------- in this macro invocation
+   |
+note: inside `Capabilities::<Plugin>::checked`
+  --> $RUST/core/src/panic.rs
+   |
+   = note: the failure occurred here
+   |
+  ::: src/capabilities/mod.rs
+   |
+   | /         assert!(
+   | |             self.flushing & !bits == 0,
+   | |             "a channel flushes in a group that is not declared: add .can() for .can_flush(), and so on"
+   | |         );
+   | |_________- in this macro invocation

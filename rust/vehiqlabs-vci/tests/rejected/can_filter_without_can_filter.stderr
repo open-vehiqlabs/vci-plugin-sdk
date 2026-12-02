@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_CAN_FILTER is declared, so the channel `Line` needs: impl CanFilter { fn accept(&self, ids: &[vehiqlabs_vci_can_id]) -> Result }
+ --> tests/rejected/can_filter_without_can_filter.rs:5:35
+  |
+5 | plugin!(Capabilities::new().can().can_filter());
+  |                                   ^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `CanFilter` is not implemented for `Line`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Line;
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_filter`
+ --> src/capabilities/can.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn can_filter(mut self) -> Self
+...
+  |         CanOf<I>: CanFilter,
+  |                   ^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::can::<impl Capabilities<I>>::can_filter`

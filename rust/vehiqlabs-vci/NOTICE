@@ -1,0 +1,4 @@
+vehiqlabs VCI plug-in interface for Rust
+Copyright 2026 vehiqlabs
+
+This crate defines the vehiqlabs plug-in interface for Rust. It contains no text taken from any standard. Where names or values match a standard, they are used only so that the software can work with it.

@@ -1,0 +1,20 @@
+error[E0277]: vehiqlabs_VCI_CAP_ETHERNET is declared, so the device `Gadget` needs: impl EthernetDevice { type Channel; fn ethernet_open(&mut self, setup: &vehiqlabs_vci_ethernet_setup, info: &mut vehiqlabs_vci_channel_info) -> Result<Self::Channel> }
+ --> tests/rejected/ethernet_without_ethernet_device.rs:3:29
+  |
+3 | plugin!(Capabilities::new().ethernet());
+  |                             ^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `EthernetDevice` is not implemented for `Gadget`
+ --> tests/rejected/base/plugin.rs
+  |
+  | pub struct Gadget;
+  | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `vehiqlabs_vci::capabilities::ethernet::<impl Capabilities<I>>::ethernet`
+ --> src/capabilities/ethernet.rs
+  |
+  | impl<I: Instance> Capabilities<I> {
+...
+  |     pub const fn ethernet(mut self) -> Self
+  |     where
+  |         I::Device: EthernetDevice,
+  |                    ^^^^^^^^^^^^^^ required by this bound in `vehiqlabs_vci::capabilities::ethernet::<impl Capabilities<I>>::ethernet`

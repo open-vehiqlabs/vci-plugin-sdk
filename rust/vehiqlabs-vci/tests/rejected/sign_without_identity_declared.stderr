@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: vehiqlabs_VCI_CAP_SIGN needs vehiqlabs_VCI_CAP_IDENTITY: add .identity()
+  --> tests/rejected/base/plugin.rs
+   |
+   |         vehiqlabs_vci::entry!(Plugin, rejected_entry);
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
+   |
+  ::: tests/rejected/sign_without_identity_declared.rs:15:1
+   |
+15 | plugin!(Capabilities::new().can().sign());
+   | ----------------------------------------- in this macro invocation
+   |
+note: inside `Capabilities::<Plugin>::checked`
+  --> $RUST/core/src/panic.rs
+   |
+   = note: the failure occurred here
+   |
+  ::: src/capabilities/mod.rs
+   |
+   | /         assert!(
+   | |             !lacks(bits, vehiqlabs_VCI_CAP_SIGN, vehiqlabs_VCI_CAP_IDENTITY),
+   | |             "vehiqlabs_VCI_CAP_SIGN needs vehiqlabs_VCI_CAP_IDENTITY: add .identity()"
+   | |         );
+   | |_________- in this macro invocation

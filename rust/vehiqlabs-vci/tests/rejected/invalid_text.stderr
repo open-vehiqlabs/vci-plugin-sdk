@@ -1,0 +1,21 @@
+error[E0080]: evaluation panicked: a text holds 1 to 63 printable ASCII characters without apostrophe
+ --> tests/rejected/invalid_text.rs:4:35
+  |
+4 | const NAME: vehiqlabs_vci::Text = vehiqlabs_vci::Text::new("it's");
+  |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `NAME` failed inside this call
+  |
+note: inside `Text::new`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/text.rs
+  |
+  |             None => panic!("a text holds 1 to 63 printable ASCII characters without apostrophe"),
+  |                     ---------------------------------------------------------------------------- in this macro invocation
+
+note: erroneous constant encountered
+ --> tests/rejected/invalid_text.rs:5:32
+  |
+5 | const _: vehiqlabs_vci::Text = NAME;
+  |                                ^^^^
