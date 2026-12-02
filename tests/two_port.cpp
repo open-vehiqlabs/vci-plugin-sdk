@@ -9,22 +9,10 @@
 
 namespace two_port {
 	namespace {
-		constexpr std::array<std::uint32_t, 7> fd_lengths{12, 16, 20, 24, 32, 48, 64};
 		constexpr std::size_t queue_capacity = 64;
 		constexpr std::size_t own_events_per_frame = 2;
 		constexpr std::uint64_t ns_per_second = 1'000'000'000;
 		constexpr std::uint64_t longest_wait_ns = 86'400'000'000'000;
-
-		bool is_zero(std::span<const std::uint32_t> words)
-		{
-			return std::ranges::all_of(words, [](std::uint32_t word) { return word == 0; });
-		}
-
-		bool is_timing(const vehiqlabs_vci_can_timing& timing)
-		{
-			return timing.bit_rate != 0 && timing.sample_point >= 1 && timing.sample_point <= 999 && timing.jump_width >= 1 && timing.jump_width <= 999 &&
-				   (timing.samples == 1 || timing.samples == 3) && is_zero(timing.reserved);
-		}
 
 		std::optional<std::size_t> port_of(const vehiqlabs_vci_can_setup& setup)
 		{
@@ -38,38 +26,16 @@ namespace two_port {
 
 		result check(const vehiqlabs_vci_can_setup& setup)
 		{
-			constexpr std::uint32_t known = vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR |
-											vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_FD;
-			const bool is_fd = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0;
-			const bool is_compensation =
-				setup.delay_compensation == vehiqlabs_VCI_CAN_DELAY_COMPENSATION_OFF
-					? setup.delay_offset_ns == 0
-					: setup.delay_compensation <= vehiqlabs_VCI_CAN_DELAY_COMPENSATION_FIXED && is_fd && setup.delay_offset_ns != 0;
-			const bool is_termination =
-				setup.termination >= vehiqlabs_VCI_CAN_TERMINATION_NONE && setup.termination <= vehiqlabs_VCI_CAN_TERMINATION_120_OHM;
-			const bool is_data = is_fd ? is_timing(setup.data)
-									   : setup.data.bit_rate == 0 && setup.data.sample_point == 0 && setup.data.jump_width == 0 &&
-											 setup.data.samples == 0 && is_zero(setup.data.reserved);
-			if ((setup.flags & ~known) != 0 || !is_zero(setup.reserved) || !is_termination || !is_compensation || !port_of(setup) ||
-				!is_timing(setup.nominal) || !is_data)
+			constexpr example::can_rates range{.lowest = rates.front(), .highest = rates.back(), .data_highest = rates.back()};
+			if (!example::has_valid_fields(setup) || !port_of(setup))
 				return vehiqlabs_VCI_INVALID;
+			const result timings = example::timings_check(setup.flags, setup.nominal, setup.data, range);
+			if (timings != vehiqlabs_VCI_OK)
+				return timings;
+			const bool is_fd = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0;
 			const bool is_rate = std::ranges::find(rates, setup.nominal.bit_rate) != rates.end();
 			const bool is_switched = setup.termination == vehiqlabs_VCI_CAN_TERMINATION_NONE || setup.termination == vehiqlabs_VCI_CAN_TERMINATION_120_OHM;
 			return is_fd || !is_rate || !is_switched ? vehiqlabs_VCI_UNSUPPORTED : vehiqlabs_VCI_OK;
-		}
-
-		result check(const vehiqlabs_vci_can_frame& frame)
-		{
-			constexpr std::uint32_t known =
-				vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED | vehiqlabs_VCI_CAN_FRAME_FLAG_FD | vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH;
-			const bool is_fd = (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_FD) != 0;
-			const std::uint32_t highest_id = (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED) != 0 ? 0x1FFFFFFF : 0x7FF;
-			const bool is_length = frame.length <= 8 || (is_fd && std::ranges::find(fd_lengths, frame.length) != fd_lengths.end());
-			if ((frame.flags & ~known) != 0 || frame.reserved != 0 || frame.id > highest_id || !is_length ||
-				(!is_fd && (frame.flags & vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH) != 0) ||
-				!std::ranges::all_of(std::span{frame.data}.subspan(frame.length), [](std::uint8_t byte) { return byte == 0; }))
-				return vehiqlabs_VCI_INVALID;
-			return is_fd ? vehiqlabs_VCI_UNSUPPORTED : vehiqlabs_VCI_OK;
 		}
 	}
 
@@ -119,7 +85,7 @@ namespace two_port {
 	{
 		if ((setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) != 0)
 			return vehiqlabs_VCI_INVALID;
-		const result checked = check(frame);
+		const result checked = example::frame_check(frame);
 		if (checked != vehiqlabs_VCI_OK)
 			return checked;
 		const std::scoped_lock lock{hardware.guard};

@@ -9,11 +9,11 @@ Copy the files of one sample into one folder of your own, here `yours/`, and kee
 | You write | Copy into `yours/` |
 | --- | --- |
 | C11 | `sample/example_devices.h`, `sample/example_vci.h`, `sample/example_vci.c`, `sample/channel.c`, `sample/lock.c`, `sample/can.c`, `sample/uart.c` and `sample/exports.def` |
-| C++23 | `sample/example_devices.h`, `sample/cpp/event_queue.hpp`, `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` |
+| C++23 | `sample/example_devices.h`, `sample/cpp/can_checks.hpp`, `sample/cpp/event_queue.hpp`, `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` |
 
 `example_devices.h` holds the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace them with the facts of your hardware; nothing else needs the file, and the contract test of step 5 learns those facts from your plug-in. To drop a bus from the C sample, remove its file (`can.c` or `uart.c`), its call of `example_fill_can` or `example_fill_uart`, its routes and its capability bits. [Modelling common devices](abi.md#modelling-common-devices) shows the routes of a CAN adapter with one or two ports and of a K-line.
 
-The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking (the C++ sample keeps its queue in `event_queue.hpp`), and `can.c` or `can.cpp` checks setups and frames and moves them.
+The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking (the C++ sample keeps its queue in `event_queue.hpp` and the CAN checks that need none of its facts in `can_checks.hpp`), and `can.c` or `can.cpp` checks setups and frames and moves them.
 
 ## 2. Rename
 

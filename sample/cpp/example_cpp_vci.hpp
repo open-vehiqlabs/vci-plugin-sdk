@@ -1,6 +1,7 @@
 #ifndef EXAMPLE_CPP_VCI_HPP
 #define EXAMPLE_CPP_VCI_HPP
 
+#include "can_checks.hpp"
 #include "event_queue.hpp"
 #include "example_devices.h"
 
@@ -39,12 +40,6 @@ namespace example {
 		std::array<bool, EXAMPLE_DEVICE_COUNT> is_device_open{};
 		std::array<Can*, EXAMPLE_DEVICE_COUNT> channels{};
 	};
-
-	template <class T>
-	bool is_zero(const T& value) noexcept
-	{
-		return std::ranges::all_of(std::as_bytes(std::span{&value, 1}), [](std::byte byte) { return byte == std::byte{}; });
-	}
 
 	void describe(vehiqlabs_vci_channel_info& info, std::uint32_t flags) noexcept;
 

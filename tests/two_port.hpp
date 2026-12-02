@@ -2,6 +2,7 @@
 #define TWO_PORT_HPP
 
 #include <array>
+#include <can_checks.hpp>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
