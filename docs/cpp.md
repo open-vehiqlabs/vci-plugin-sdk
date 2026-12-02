@@ -2,7 +2,7 @@
 
 `vehiqlabs_vci.hpp` lets a VCI maker write a plug-in in C++23. It is a set of headers, `vehiqlabs_vci.hpp` and the `vehiqlabs_vci_*.hpp` it includes, on top of `vehiqlabs_vci.h`, and needs nothing else. The plug-in writes a class for its instance, one for its devices and one for the channels of each bus group it drives; the header fills the table of [the interface](abi.md) from them. The exported entry and every function of the table stay that C interface: no C++ type, name or exception crosses it, and every contract of [the interface](abi.md) and of the [bus groups](groups.md) holds unchanged.
 
-It needs C++23 with `std::expected`. It works with and without C++ exceptions and needs no RTTI, so a plug-in may build with `-fno-exceptions -fno-rtti`; the CI of this repository runs every test in both modes. The CI of this repository builds it with GCC 13 on Ubuntu 24.04, the GCC of MSYS2 on Windows, the MSVC of the Visual Studio on the Windows Server 2025 runner and Apple clang on macOS 26. Clang before version 19 has `std::expected` only with libc++.
+It needs C++23 with `std::expected`. It works with and without C++ exceptions and needs no RTTI, so a plug-in may build with `-fno-exceptions -fno-rtti`; the CI of this repository runs every test in both modes. The CI of this repository builds it with GCC 13 on Ubuntu 24.04, the GCC of MSYS2 on Windows, the MSVC of the Visual Studio on the Windows Server 2025 runner and Apple clang on macOS 15 on Intel. Clang before version 19 has `std::expected` only with libc++.
 
 ## An example
 

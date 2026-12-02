@@ -2,6 +2,10 @@
 
 Every change to the SDK is listed here; versions and compatibility are in the README.
 
+## 0.4.2 - 2026-12-02
+
+Runs the macOS jobs of the CI on the Intel runner macos-15-intel, since the hosted macOS arm64 runners took no job; ABI 0.1, unchanged, and no change to the headers, the wrapper, the crate or the samples.
+
 ## 0.4.1 - 2026-12-02
 
 Runs the macOS jobs of the CI on macOS 26 instead of macOS 15, whose hosted runners no longer took the jobs; ABI 0.1, unchanged, and no change to the headers, the wrapper, the crate or the samples.
