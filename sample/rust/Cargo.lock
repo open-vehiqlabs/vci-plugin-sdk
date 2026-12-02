@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "example_rust_vci"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "vehiqlabs-vci",
 ]
 
 [[package]]
 name = "vehiqlabs-vci"
-version = "0.4.0"
+version = "0.4.1"

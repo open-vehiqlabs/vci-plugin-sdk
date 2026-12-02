@@ -2,6 +2,10 @@
 
 Every change to the SDK is listed here; versions and compatibility are in the README.
 
+## 0.4.1 - 2026-12-02
+
+Runs the macOS jobs of the CI on macOS 26 instead of macOS 15, whose hosted runners no longer took the jobs; ABI 0.1, unchanged, and no change to the headers, the wrapper, the crate or the samples.
+
 ## 0.4.0 - 2026-12-02
 
 Adds a Rust layer and a sample plug-in in Rust; ABI 0.1, unchanged, so plug-ins and hosts built with 0.1.0, 0.2.0 or 0.3.0 work with this release.
