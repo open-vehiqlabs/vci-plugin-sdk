@@ -51,7 +51,9 @@ constants! {
 	pub const vehiqlabs_VCI_WAIT_FOREVER: u64 = u64::MAX;
 }
 
-pub type vehiqlabs_vci_entry_function = unsafe extern "system" fn(host: *const vehiqlabs_vci_host, table: *mut vehiqlabs_vci_table) -> i32;
+aliases! {
+	pub type vehiqlabs_vci_entry_function = unsafe extern "system" fn(host: *const vehiqlabs_vci_host, table: *mut vehiqlabs_vci_table) -> i32;
+}
 
 records! {
 	#[derive(Clone, Copy, Debug, PartialEq, Eq)]

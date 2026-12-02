@@ -1,9 +1,9 @@
 use vehiqlabs_vci::abi::{
 	vehiqlabs_VCI_BUS_CAN_HIGH_SPEED, vehiqlabs_VCI_BUS_J1850_VPW, vehiqlabs_VCI_BUS_K_LINE, vehiqlabs_VCI_CAN_TERMINATION_NONE,
-	vehiqlabs_VCI_CONNECTOR_VEHICLE, vehiqlabs_VCI_IP_SOCKET_DATAGRAM, vehiqlabs_VCI_J1850_LINE_PLUS, vehiqlabs_VCI_UART_PATTERN_BYTES,
-	vehiqlabs_VCI_UART_PULL_UP_12_V, vehiqlabs_vci_can_frame, vehiqlabs_vci_can_setup, vehiqlabs_vci_can_timing, vehiqlabs_vci_ethernet_setup,
-	vehiqlabs_vci_ip_packet, vehiqlabs_vci_ip_setup, vehiqlabs_vci_j1850_frame, vehiqlabs_vci_j1850_setup, vehiqlabs_vci_uart_pattern,
-	vehiqlabs_vci_uart_setup,
+	vehiqlabs_VCI_CONNECTOR_VEHICLE, vehiqlabs_VCI_IP_FAMILY_IPV4, vehiqlabs_VCI_IP_SOCKET_DATAGRAM, vehiqlabs_VCI_J1850_LINE_PLUS,
+	vehiqlabs_VCI_UART_PATTERN_BYTES, vehiqlabs_VCI_UART_PULL_UP_12_V, vehiqlabs_vci_address, vehiqlabs_vci_can_frame, vehiqlabs_vci_can_setup,
+	vehiqlabs_vci_can_timing, vehiqlabs_vci_ethernet_setup, vehiqlabs_vci_ip_packet, vehiqlabs_vci_ip_setup, vehiqlabs_vci_j1850_frame,
+	vehiqlabs_vci_j1850_setup, vehiqlabs_vci_uart_pattern, vehiqlabs_vci_uart_setup,
 };
 
 pub(crate) fn timing(bit_rate: u32) -> vehiqlabs_vci_can_timing {
@@ -101,6 +101,11 @@ pub(crate) fn ip_setup() -> vehiqlabs_vci_ip_setup {
 pub(crate) fn ip_packet() -> vehiqlabs_vci_ip_packet {
 	vehiqlabs_vci_ip_packet {
 		length: 8,
+		remote: vehiqlabs_vci_address {
+			family: vehiqlabs_VCI_IP_FAMILY_IPV4,
+			port: 13_400,
+			..vehiqlabs_vci_address::ZERO
+		},
 		..vehiqlabs_vci_ip_packet::ZERO
 	}
 }

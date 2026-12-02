@@ -5,7 +5,7 @@ use crate::abi::{
 	vehiqlabs_vci_device,
 };
 use crate::boundary::{borrowed, borrowed_slice, guarded, received, sent};
-use crate::channel::{ALWAYS_PRESENT, Flush, Flusher, channel_handle, open_channel};
+use crate::channel::{ALWAYS_PRESENT, Flush, Flusher, Group, channel_handle, open_channel};
 use crate::device::{capabilities_of, device_of};
 use crate::instance::Instance;
 
@@ -51,7 +51,7 @@ where
 		let setup = unsafe { borrowed(setup) }?;
 		rules::setup(setup)?;
 		let capabilities = capabilities_of::<I>(device);
-		unsafe { open_channel(|filled| device.can_open(setup, filled), capabilities, flusher, channel, info) }
+		unsafe { open_channel(Group::Can, |filled| device.can_open(setup, filled), capabilities, flusher, channel, info) }
 	})
 }
 
@@ -87,7 +87,7 @@ pub(crate) unsafe extern "system" fn can_transmit<C: CanChannel>(
 ) -> i32 {
 	guarded(|| {
 		let transmit = |status: &mut u32| {
-			let channel = unsafe { channel_handle(handle) }?.supporting::<C>(ALWAYS_PRESENT)?;
+			let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::Can], ALWAYS_PRESENT)?;
 			let frame = unsafe { borrowed(frame) }?;
 			rules::frame(frame)?;
 			channel.transmit(frame, status)
@@ -103,14 +103,14 @@ pub(crate) unsafe extern "system" fn can_receive<C: CanChannel>(
 	count: *mut u32,
 ) -> i32 {
 	guarded(|| {
-		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(ALWAYS_PRESENT)?;
+		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::Can], ALWAYS_PRESENT)?;
 		unsafe { received(events, capacity, count, |events| channel.receive(events)) }
 	})
 }
 
 pub(crate) unsafe extern "system" fn can_accept<C: CanFilter>(handle: *mut vehiqlabs_vci_channel, ids: *const vehiqlabs_vci_can_id, count: u32) -> i32 {
 	guarded(|| {
-		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(vehiqlabs_VCI_CAP_CAN_FILTER)?;
+		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::Can], vehiqlabs_VCI_CAP_CAN_FILTER)?;
 		let ids = unsafe { borrowed_slice(ids, count) }?;
 		rules::ids(ids)?;
 		channel.accept(ids)
@@ -123,7 +123,7 @@ pub(crate) unsafe extern "system" fn can_set_timing<C: CanRetime>(
 	data: *const vehiqlabs_vci_can_timing,
 ) -> i32 {
 	guarded(|| {
-		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(vehiqlabs_VCI_CAP_CAN_RETIME)?;
+		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::Can], vehiqlabs_VCI_CAP_CAN_RETIME)?;
 		let nominal = unsafe { borrowed(nominal) }?;
 		let data = unsafe { borrowed(data) }?;
 		rules::timings(nominal, data)?;

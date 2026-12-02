@@ -4,7 +4,7 @@ use crate::abi::{
 	vehiqlabs_vci_j1850_event, vehiqlabs_vci_j1850_frame, vehiqlabs_vci_j1850_setup,
 };
 use crate::boundary::{borrowed, guarded, received, sent};
-use crate::channel::{ALWAYS_PRESENT, Flush, Flusher, channel_handle, open_channel};
+use crate::channel::{ALWAYS_PRESENT, Flush, Flusher, Group, channel_handle, open_channel};
 use crate::device::{capabilities_of, device_of};
 use crate::instance::Instance;
 
@@ -37,7 +37,7 @@ where
 		let setup = unsafe { borrowed(setup) }?;
 		rules::setup(setup)?;
 		let capabilities = capabilities_of::<I>(device);
-		unsafe { open_channel(|filled| device.j1850_open(setup, filled), capabilities, flusher, channel, info) }
+		unsafe { open_channel(Group::J1850, |filled| device.j1850_open(setup, filled), capabilities, flusher, channel, info) }
 	})
 }
 
@@ -73,7 +73,7 @@ pub(crate) unsafe extern "system" fn j1850_transmit<C: J1850Channel>(
 ) -> i32 {
 	guarded(|| {
 		let transmit = |status: &mut u32| {
-			let channel = unsafe { channel_handle(handle) }?.supporting::<C>(ALWAYS_PRESENT)?;
+			let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::J1850], ALWAYS_PRESENT)?;
 			let frame = unsafe { borrowed(frame) }?;
 			rules::frame(frame)?;
 			channel.transmit(frame, status)
@@ -89,14 +89,14 @@ pub(crate) unsafe extern "system" fn j1850_receive<C: J1850Channel>(
 	count: *mut u32,
 ) -> i32 {
 	guarded(|| {
-		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(ALWAYS_PRESENT)?;
+		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::J1850], ALWAYS_PRESENT)?;
 		unsafe { received(events, capacity, count, |events| channel.receive(events)) }
 	})
 }
 
 pub(crate) unsafe extern "system" fn j1850_set_bit_rate<C: J1850Retime>(handle: *mut vehiqlabs_vci_channel, bit_rate: u32) -> i32 {
 	guarded(|| {
-		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(vehiqlabs_VCI_CAP_J1850_RETIME)?;
+		let channel = unsafe { channel_handle(handle) }?.supporting::<C>(&[Group::J1850], vehiqlabs_VCI_CAP_J1850_RETIME)?;
 		rules::bit_rate(bit_rate)?;
 		channel.set_bit_rate(bit_rate)
 	})

@@ -68,7 +68,20 @@ impl<C: Channel> OpenChannel for Opened<C> {
 	}
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Group {
+	Can,
+	Uart,
+	J1850,
+	Ethernet,
+	Datagram,
+	Stream,
+}
+
+pub(crate) const SOCKETS: &[Group] = &[Group::Datagram, Group::Stream];
+
 pub(crate) struct ChannelHandle {
+	group: Group,
 	capabilities: u64,
 	open: Box<dyn OpenChannel>,
 }
@@ -78,9 +91,16 @@ impl ChannelHandle {
 		self.capabilities
 	}
 
-	pub(crate) fn supporting<C: Channel>(&self, bit: u64) -> Result<&C> {
+	pub(crate) const fn group(&self) -> Group {
+		self.group
+	}
+
+	pub(crate) fn supporting<C: Channel>(&self, groups: &[Group], bit: u64) -> Result<&C> {
 		if self.capabilities & bit != bit {
 			return Err(Error::Unsupported);
+		}
+		if !groups.contains(&self.group) {
+			return Err(Error::Invalid);
 		}
 		self.open.as_any().downcast_ref::<C>().ok_or(Error::Invalid)
 	}
@@ -91,6 +111,7 @@ pub(crate) unsafe fn channel_handle<'call>(handle: *mut vehiqlabs_vci_channel) -
 }
 
 pub(crate) unsafe fn open_channel<C: Channel>(
+	group: Group,
 	opened: impl FnOnce(&mut vehiqlabs_vci_channel_info) -> Result<C>,
 	capabilities: u64,
 	flusher: Flusher<C>,
@@ -104,7 +125,7 @@ pub(crate) unsafe fn open_channel<C: Channel>(
 	let flusher = if capabilities & vehiqlabs_VCI_CAP_FLUSH == 0 { None } else { flusher };
 	let open: Box<dyn OpenChannel> = Box::new(Opened { channel: opened, flusher });
 	info.write(filled);
-	channel.write(handle_of(ChannelHandle { capabilities, open }));
+	channel.write(handle_of(ChannelHandle { group, capabilities, open }));
 	Ok(())
 }
 

@@ -1,16 +1,31 @@
 use crate::abi::vehiqlabs_VCI_IO;
 use crate::error::{Error, Result, code_of};
 use crate::events::Events;
+use core::any::Any;
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+fn dropped(mut payload: Box<dyn Any + Send>) {
+	while let Err(again) = catch_unwind(AssertUnwindSafe(|| drop(payload))) {
+		payload = again;
+	}
+}
+
 pub(crate) fn guarded(call: impl FnOnce() -> Result) -> i32 {
-	catch_unwind(AssertUnwindSafe(call)).map_or(vehiqlabs_VCI_IO, code_of)
+	match catch_unwind(AssertUnwindSafe(call)) {
+		Ok(answer) => code_of(answer),
+		Err(payload) => {
+			dropped(payload);
+			vehiqlabs_VCI_IO
+		}
+	}
 }
 
 pub(crate) fn guarded_quietly(call: impl FnOnce()) {
-	drop(catch_unwind(AssertUnwindSafe(call)));
+	if let Err(payload) = catch_unwind(AssertUnwindSafe(call)) {
+		dropped(payload);
+	}
 }
 
 pub(crate) unsafe fn borrowed<'call, T>(record: *const T) -> Result<&'call T> {

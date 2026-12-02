@@ -23,6 +23,22 @@ pub enum Error {
 	Conflict = vehiqlabs_VCI_CONFLICT,
 }
 
+impl core::fmt::Display for Error {
+	fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+		formatter.write_str(match self {
+			Self::Busy => "vehiqlabs_VCI_BUSY",
+			Self::Unsupported => "vehiqlabs_VCI_UNSUPPORTED",
+			Self::Io => "vehiqlabs_VCI_IO",
+			Self::Lost => "vehiqlabs_VCI_LOST",
+			Self::InUse => "vehiqlabs_VCI_IN_USE",
+			Self::Invalid => "vehiqlabs_VCI_INVALID",
+			Self::Conflict => "vehiqlabs_VCI_CONFLICT",
+		})
+	}
+}
+
+impl std::error::Error for Error {}
+
 /// The answer of a member: a value, or the [`Error`] the function returns.
 pub type Result<T = ()> = core::result::Result<T, Error>;
 

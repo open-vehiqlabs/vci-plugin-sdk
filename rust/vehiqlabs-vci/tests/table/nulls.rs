@@ -72,6 +72,8 @@ fn every_channel_function_refuses_a_null_handle_a_handle_of_another_group_and_a_
 	let full = Opened::of::<Full>(KEY_FULL);
 	let table = full.table;
 	let can = opened_channel(full.can());
+	let uart = opened_channel(full.uart());
+	let j1850 = opened_channel(full.j1850());
 	let ethernet = opened_channel(full.ethernet());
 	let socket = opened_channel(full.socket(ethernet));
 	let mut value = 0;
@@ -105,11 +107,11 @@ fn every_channel_function_refuses_a_null_handle_a_handle_of_another_group_and_a_
 			table.can_set_timing.unwrap()(socket, &timing(250_000), &timing(250_000)),
 			table.can_set_timing.unwrap()(can, null(), &timing(250_000)),
 			table.uart_send.unwrap()(socket, &uart_pattern(), &raw mut value),
-			table.uart_send.unwrap()(can, null(), &raw mut value),
+			table.uart_send.unwrap()(uart, null(), &raw mut value),
 			table.uart_receive.unwrap()(socket, null_mut(), 0, &raw mut value),
 			table.uart_set_baud_rate.unwrap()(socket, 10_400),
 			table.j1850_transmit.unwrap()(socket, &j1850_frame(), &raw mut value),
-			table.j1850_transmit.unwrap()(can, null(), &raw mut value),
+			table.j1850_transmit.unwrap()(j1850, null(), &raw mut value),
 			table.j1850_receive.unwrap()(socket, null_mut(), 0, &raw mut value),
 			table.j1850_set_bit_rate.unwrap()(socket, 10_400),
 			table.ethernet_state.unwrap()(socket, &raw mut state),
@@ -126,7 +128,7 @@ fn every_channel_function_refuses_a_null_handle_a_handle_of_another_group_and_a_
 	for (index, answer) in answers.into_iter().enumerate() {
 		assert_eq!(answer, vehiqlabs_VCI_INVALID, "call {index}");
 	}
-	for channel in [socket, ethernet, can] {
+	for channel in [socket, ethernet, can, uart, j1850] {
 		assert_eq!(full.close_channel(channel), vehiqlabs_VCI_OK);
 	}
 	full.finish();

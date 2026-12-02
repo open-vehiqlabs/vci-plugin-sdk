@@ -93,6 +93,10 @@ fn layout_program() -> String {
 			.unwrap();
 		}
 	}
+	for (name, type_name) in super::ALIASES {
+		let c_type = c_type_of(type_name);
+		writeln!(source, "_Static_assert(_Generic(({name})0, {c_type}: 1, default: 0), \"{name} type\");").unwrap();
+	}
 	for (name, value) in values() {
 		writeln!(
 			source,

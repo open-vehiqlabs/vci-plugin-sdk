@@ -186,7 +186,7 @@ impl EthernetDevice for Gadget {
 }
 
 impl EthernetChannel for Line {
-	type Socket = Socket;
+	type Socket = Line;
 
 	fn state(&self) -> Result<vehiqlabs_vci_ethernet_state> {
 		Ok(vehiqlabs_vci_ethernet_state {
@@ -207,8 +207,8 @@ impl EthernetChannel for Line {
 		Ok(vec![vehiqlabs_vci_interface_address::ZERO; 2])
 	}
 
-	fn ip_open(&self, _: &vehiqlabs_vci_ip_setup, _: &mut vehiqlabs_vci_channel_info) -> Result<Socket> {
-		Ok(Socket)
+	fn ip_open(&self, _: &vehiqlabs_vci_ip_setup, _: &mut vehiqlabs_vci_channel_info) -> Result<Line> {
+		Ok(Line { is_failing: self.is_failing })
 	}
 }
 
@@ -218,23 +218,7 @@ impl EthernetActivation for Line {
 	}
 }
 
-pub struct Socket;
-
-impl Channel for Socket {
-	fn wait(&self, timeout_ns: u64) -> Result {
-		waited(timeout_ns)
-	}
-
-	fn wake(&self) {}
-}
-
-impl Flush for Socket {
-	fn flush(&self) -> Result {
-		Ok(())
-	}
-}
-
-impl IpSocket for Socket {
+impl IpSocket for Line {
 	fn send(&self, _: &vehiqlabs_vci_ip_packet, driver_status: &mut u32) -> Result {
 		sent(driver_status);
 		Ok(())

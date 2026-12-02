@@ -111,7 +111,14 @@ fn can_and_uart_channels_move_frames_patterns_and_events() {
 	);
 	let uart = opened_channel(full.uart());
 	assert_eq!(unsafe { table.uart_send.unwrap()(uart, &uart_pattern(), &raw mut status) }, vehiqlabs_VCI_OK);
-	assert_eq!(unsafe { table.can_transmit.unwrap()(uart, &can_frame(), &raw mut status) }, vehiqlabs_VCI_OK);
+	assert_eq!(
+		unsafe { table.can_transmit.unwrap()(uart, &can_frame(), &raw mut status) },
+		vehiqlabs_VCI_INVALID
+	);
+	assert_eq!(
+		unsafe { table.uart_send.unwrap()(can, &uart_pattern(), &raw mut status) },
+		vehiqlabs_VCI_INVALID
+	);
 	let mut uart_events = [vehiqlabs_vci_uart_event::ZERO; 2];
 	assert_eq!(
 		unsafe { table.uart_receive.unwrap()(uart, uart_events.as_mut_ptr(), 2, &raw mut count) },
@@ -169,7 +176,16 @@ fn j1850_and_ethernet_channels_and_sockets_move_frames_packets_and_events() {
 		unsafe { table.ip_receive.unwrap()(socket, ip_events.as_mut_ptr(), 1, &raw mut count) },
 		vehiqlabs_VCI_OK
 	);
-	assert_eq!(unsafe { table.channel_flush.unwrap()(socket) }, vehiqlabs_VCI_OK);
+	assert_eq!(unsafe { table.channel_flush.unwrap()(socket) }, vehiqlabs_VCI_BUSY);
+	assert_eq!(
+		unsafe { table.ip_send.unwrap()(ethernet, &ip_packet(), &raw mut status) },
+		vehiqlabs_VCI_INVALID
+	);
+	assert_eq!(unsafe { table.ethernet_state.unwrap()(socket, &raw mut state) }, vehiqlabs_VCI_INVALID);
+	assert_eq!(
+		unsafe { table.j1850_transmit.unwrap()(ethernet, &j1850_frame(), &raw mut status) },
+		vehiqlabs_VCI_INVALID
+	);
 	assert_eq!(
 		unsafe { table.can_transmit.unwrap()(socket, &can_frame(), &raw mut status) },
 		vehiqlabs_VCI_INVALID

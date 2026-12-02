@@ -58,6 +58,15 @@ macro_rules! records {
 	};
 }
 
+macro_rules! aliases {
+	($(pub type $name:ident = $type:ty;)*) => {
+		$(pub type $name = $type;)*
+
+		#[cfg(test)]
+		pub(super) const ALIASES: &[(&str, &str)] = &[$((stringify!($name), stringify!($type)),)*];
+	};
+}
+
 macro_rules! constants {
 	($(pub const $name:ident: $type:ty = $value:expr;)*) => {
 		$(pub const $name: $type = $value;)*

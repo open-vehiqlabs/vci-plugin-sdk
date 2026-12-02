@@ -18,7 +18,7 @@ use vehiqlabs_vci::abi::{
 	vehiqlabs_VCI_IN_USE, vehiqlabs_VCI_INVALID, vehiqlabs_VCI_IO, vehiqlabs_VCI_OK, vehiqlabs_VCI_REVISION_CAN, vehiqlabs_VCI_REVISION_ETHERNET,
 	vehiqlabs_VCI_UNSUPPORTED, vehiqlabs_vci_device, vehiqlabs_vci_device_info, vehiqlabs_vci_host, vehiqlabs_vci_table,
 };
-use vehiqlabs_vci::{Capabilities, Instance, Text};
+use vehiqlabs_vci::{Capabilities, Error, Instance, Text};
 
 #[must_use]
 fn host_of(config: &str) -> vehiqlabs_vci_host {
@@ -129,6 +129,7 @@ fn the_entry_refuses_what_the_contract_refuses_and_writes_nothing() {
 		(refused, untouched.close.is_none(), untouched.instance.is_null()),
 		(vehiqlabs_VCI_IN_USE, true, true)
 	);
+	assert_eq!(entered::<Full>(&host_of("exploding")).0, vehiqlabs_VCI_IO);
 	let (panicked, untouched) = entered::<Full>(&host_of("panic"));
 	assert_eq!((panicked, untouched.close.is_none()), (vehiqlabs_VCI_IO, true));
 }
@@ -169,6 +170,34 @@ fn close_calls_the_member_and_drops_the_instance_in_any_case() {
 	assert_eq!(unsafe { failing.close.unwrap()(failing.instance) }, vehiqlabs_VCI_IO);
 	assert_eq!(DROPPED.get(), dropped + 2);
 	assert_eq!(unsafe { failing.close.unwrap()(ptr::null_mut()) }, vehiqlabs_VCI_INVALID);
+}
+
+#[test]
+fn an_error_shows_the_name_of_its_result() {
+	let errors = [
+		Error::Busy,
+		Error::Unsupported,
+		Error::Io,
+		Error::Lost,
+		Error::InUse,
+		Error::Invalid,
+		Error::Conflict,
+	];
+	let names: Vec<String> = errors.iter().map(ToString::to_string).collect();
+	assert_eq!(
+		names,
+		[
+			"vehiqlabs_VCI_BUSY",
+			"vehiqlabs_VCI_UNSUPPORTED",
+			"vehiqlabs_VCI_IO",
+			"vehiqlabs_VCI_LOST",
+			"vehiqlabs_VCI_IN_USE",
+			"vehiqlabs_VCI_INVALID",
+			"vehiqlabs_VCI_CONFLICT"
+		]
+	);
+	let source: &dyn std::error::Error = &Error::Io;
+	assert!(source.source().is_none());
 }
 
 #[test]

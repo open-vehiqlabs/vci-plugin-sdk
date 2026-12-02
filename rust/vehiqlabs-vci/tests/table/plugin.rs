@@ -7,6 +7,7 @@ use vehiqlabs_vci::abi::{
 };
 use vehiqlabs_vci::{Battery, Capabilities, Device, Error, Identity, Ignition, Instance, ProgrammingVoltage, Reset, Result, Sign, Text};
 
+use crate::bare::Exploding;
 pub use crate::lines::Line;
 
 thread_local! {
@@ -43,6 +44,7 @@ fn open_with(config: &str) -> Result<Full> {
 		"" => Ok(Full { is_failing: false }),
 		"failing" => Ok(Full { is_failing: true }),
 		"panic" => panic!("the instance panics"),
+		"exploding" => std::panic::panic_any(Exploding),
 		_ => Err(Error::InUse),
 	}
 }
