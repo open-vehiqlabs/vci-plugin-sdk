@@ -14,7 +14,7 @@ static int32_t vehiqlabs_VCI_CALL uart_check(vehiqlabs_vci_device* device, const
 		(setup->stop_bits != 1 && setup->stop_bits != 2) || setup->pull_up < vehiqlabs_VCI_UART_PULL_UP_NONE ||
 		setup->pull_up > vehiqlabs_VCI_UART_PULL_UP_24_V)
 		return vehiqlabs_VCI_INVALID;
-	return setup->baud_rate < EXAMPLE_UART_LOWEST || setup->baud_rate > EXAMPLE_UART_HIGHEST ? vehiqlabs_VCI_UNSUPPORTED : vehiqlabs_VCI_OK;
+	return setup->baud_rate < EXAMPLE_UART_LOWEST_RATE || setup->baud_rate > EXAMPLE_UART_HIGHEST_RATE ? vehiqlabs_VCI_UNSUPPORTED : vehiqlabs_VCI_OK;
 }
 
 static int32_t vehiqlabs_VCI_CALL uart_open(vehiqlabs_vci_device* device, const vehiqlabs_vci_uart_setup* setup, vehiqlabs_vci_channel** channel,
@@ -29,7 +29,7 @@ static int32_t vehiqlabs_VCI_CALL uart_open(vehiqlabs_vci_device* device, const 
 	if (result == vehiqlabs_VCI_OK) {
 		own->uart = *setup;
 		*channel = own;
-		example_describe(info, vehiqlabs_VCI_CHANNEL_FLAG_ECHO);
+		example_describe(info, vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO);
 	}
 	example_unlock();
 	return result;
@@ -105,7 +105,7 @@ static void execute(struct vehiqlabs_vci_channel* sender, const vehiqlabs_vci_ua
 {
 	const vehiqlabs_vci_uart_setup* const setup = &sender->uart;
 	const uint64_t bits = 1u + setup->data_bits + (setup->parity != vehiqlabs_VCI_UART_PARITY_NONE ? 1u : 0u) + setup->stop_bits;
-	const uint64_t byte_ns = bits * 1000000000u / setup->baud_rate;
+	const uint64_t byte_ns = bits * EXAMPLE_NS_PER_SECOND / setup->baud_rate;
 	uint64_t* const clock_ns = &sender->device->instance->clock_ns;
 	struct vehiqlabs_vci_channel* const peer = example_peer(sender);
 	struct vehiqlabs_vci_channel* const other = peer->is_open ? peer : NULL;
@@ -134,7 +134,7 @@ static int32_t vehiqlabs_VCI_CALL uart_send(vehiqlabs_vci_channel* channel, cons
 	if (checked != vehiqlabs_VCI_OK)
 		return checked;
 	example_lock();
-	const int32_t result = channel->count + own_events_of(pattern) > EXAMPLE_QUEUE ? vehiqlabs_VCI_BUSY : vehiqlabs_VCI_OK;
+	const int32_t result = channel->count + own_events_of(pattern) > EXAMPLE_QUEUE_CAPACITY ? vehiqlabs_VCI_BUSY : vehiqlabs_VCI_OK;
 	if (result == vehiqlabs_VCI_OK)
 		execute(channel, pattern);
 	example_unlock();
@@ -159,7 +159,7 @@ static int32_t vehiqlabs_VCI_CALL uart_set_baud_rate(vehiqlabs_vci_channel* chan
 		return vehiqlabs_VCI_UNSUPPORTED;
 	if (baud_rate == 0)
 		return vehiqlabs_VCI_INVALID;
-	if (baud_rate < EXAMPLE_UART_LOWEST || baud_rate > EXAMPLE_UART_HIGHEST)
+	if (baud_rate < EXAMPLE_UART_LOWEST_RATE || baud_rate > EXAMPLE_UART_HIGHEST_RATE)
 		return vehiqlabs_VCI_UNSUPPORTED;
 	example_lock();
 	channel->uart.baud_rate = baud_rate;

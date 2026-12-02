@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#define EXAMPLE_OWN_EVENTS_PER_FRAME 2u
+
 static const uint32_t fd_lengths[] = {12, 16, 20, 24, 32, 48, 64};
 
 static int is_frame_length(uint32_t length, int is_fd)
@@ -28,13 +30,13 @@ static int32_t timing_check(const vehiqlabs_vci_can_timing* timing, uint32_t low
 static int32_t data_check(uint32_t setup_flags, const vehiqlabs_vci_can_timing* data, uint32_t nominal_rate)
 {
 	if ((setup_flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0)
-		return timing_check(data, nominal_rate, EXAMPLE_CAN_DATA_HIGHEST);
+		return timing_check(data, nominal_rate, EXAMPLE_CAN_DATA_HIGHEST_RATE);
 	return example_is_zero(data, sizeof *data) ? vehiqlabs_VCI_OK : vehiqlabs_VCI_INVALID;
 }
 
 static int32_t timings_check(uint32_t setup_flags, const vehiqlabs_vci_can_timing* nominal, const vehiqlabs_vci_can_timing* data)
 {
-	const int32_t nominal_result = timing_check(nominal, EXAMPLE_CAN_LOWEST, EXAMPLE_CAN_HIGHEST);
+	const int32_t nominal_result = timing_check(nominal, EXAMPLE_CAN_LOWEST_RATE, EXAMPLE_CAN_HIGHEST_RATE);
 	const int32_t data_result = data_check(setup_flags, data, nominal->bit_rate);
 	if (nominal_result == vehiqlabs_VCI_INVALID || data_result == vehiqlabs_VCI_INVALID)
 		return vehiqlabs_VCI_INVALID;
@@ -57,8 +59,8 @@ static int is_compensation_valid(const vehiqlabs_vci_can_setup* setup)
 static int32_t vehiqlabs_VCI_CALL can_check(vehiqlabs_vci_device* device, const vehiqlabs_vci_can_setup* setup)
 {
 	(void)device;
-	const uint32_t known = vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR | vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT |
-						   vehiqlabs_VCI_CAN_SETUP_FLAG_FD;
+	const uint32_t known = vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR |
+						   vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_FD;
 	if ((setup->flags & ~known) != 0 || !example_is_zero(setup->reserved, sizeof setup->reserved) || !is_termination_valid(setup->termination) ||
 		!is_compensation_valid(setup) || !example_is_routed(EXAMPLE_CAN_CONTROLLER, setup->bus, setup->connector, setup->pin_high, setup->pin_low))
 		return vehiqlabs_VCI_INVALID;
@@ -78,7 +80,7 @@ static int32_t vehiqlabs_VCI_CALL can_open(vehiqlabs_vci_device* device, const v
 		own->can = *setup;
 		*channel = own;
 		const int is_fd = (setup->flags & vehiqlabs_VCI_CAN_SETUP_FLAG_FD) != 0;
-		example_describe(info, vehiqlabs_VCI_CHANNEL_FLAG_ECHO | (is_fd ? vehiqlabs_VCI_CAN_CHANNEL_FLAG_FD : 0u));
+		example_describe(info, vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO | (is_fd ? vehiqlabs_VCI_CAN_CHANNEL_INFO_FLAG_FD : 0u));
 	}
 	example_unlock();
 	return result;
@@ -111,7 +113,7 @@ static example_event frame_event(const struct vehiqlabs_vci_channel* channel, ui
 static void deliver(struct vehiqlabs_vci_channel* sender, const vehiqlabs_vci_can_frame* frame)
 {
 	const uint64_t bits = 64u + 8u * frame->length;
-	sender->device->instance->clock_ns += bits * 1000000000u / sender->can.nominal.bit_rate;
+	sender->device->instance->clock_ns += bits * EXAMPLE_NS_PER_SECOND / sender->can.nominal.bit_rate;
 	struct vehiqlabs_vci_channel* const other = example_peer(sender);
 	const int hears = other->is_open && other->can.pin_high == sender->can.pin_high && other->can.nominal.bit_rate == sender->can.nominal.bit_rate;
 	const int acknowledges = hears && (other->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) == 0;
@@ -138,16 +140,16 @@ static void deliver(struct vehiqlabs_vci_channel* sender, const vehiqlabs_vci_ca
 static int32_t vehiqlabs_VCI_CALL can_transmit(vehiqlabs_vci_channel* channel, const vehiqlabs_vci_can_frame* frame, uint32_t* driver_status)
 {
 	*driver_status = 0;
+	if ((channel->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) != 0)
+		return vehiqlabs_VCI_INVALID;
 	const int32_t checked = frame_check(channel, frame);
 	if (checked != vehiqlabs_VCI_OK)
 		return checked;
 	example_lock();
 	int32_t result = vehiqlabs_VCI_OK;
-	if ((channel->can.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) != 0)
-		result = vehiqlabs_VCI_INVALID;
-	else if (channel->is_stopped)
+	if (channel->is_stopped)
 		result = vehiqlabs_VCI_IO;
-	else if (channel->count == EXAMPLE_QUEUE)
+	else if (channel->count + EXAMPLE_OWN_EVENTS_PER_FRAME > EXAMPLE_QUEUE_CAPACITY)
 		result = vehiqlabs_VCI_BUSY;
 	else
 		deliver(channel, frame);

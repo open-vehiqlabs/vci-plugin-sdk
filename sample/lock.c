@@ -24,7 +24,7 @@ void example_notify(void)
 
 void example_wait(uint64_t timeout_ns)
 {
-	const uint64_t milliseconds = timeout_ns / 1000000u + (timeout_ns % 1000000u != 0);
+	const uint64_t milliseconds = timeout_ns / EXAMPLE_NS_PER_MILLISECOND + (timeout_ns % EXAMPLE_NS_PER_MILLISECOND != 0);
 	const DWORD limit = timeout_ns == vehiqlabs_VCI_WAIT_FOREVER || milliseconds >= INFINITE ? INFINITE : (DWORD)milliseconds;
 	(void)SleepConditionVariableSRW(&example_changed, &example_guard, limit, 0);
 }
@@ -56,11 +56,10 @@ void example_wait(uint64_t timeout_ns)
 {
 	struct timespec deadline = {0, 0};
 	(void)timespec_get(&deadline, TIME_UTC);
-	const uint64_t day = UINT64_C(86400000000000);
-	const uint64_t limit = timeout_ns < day ? timeout_ns : day;
-	const uint64_t nanoseconds = (uint64_t)deadline.tv_nsec + limit % 1000000000u;
-	deadline.tv_sec += (time_t)(limit / 1000000000u + nanoseconds / 1000000000u);
-	deadline.tv_nsec = (long)(nanoseconds % 1000000000u);
+	const uint64_t limit = timeout_ns < EXAMPLE_LONGEST_WAIT_NS ? timeout_ns : EXAMPLE_LONGEST_WAIT_NS;
+	const uint64_t nanoseconds = (uint64_t)deadline.tv_nsec + limit % EXAMPLE_NS_PER_SECOND;
+	deadline.tv_sec += (time_t)(limit / EXAMPLE_NS_PER_SECOND + nanoseconds / EXAMPLE_NS_PER_SECOND);
+	deadline.tv_nsec = (long)(nanoseconds % EXAMPLE_NS_PER_SECOND);
 	(void)pthread_cond_timedwait(&example_changed, &example_guard, &deadline);
 }
 

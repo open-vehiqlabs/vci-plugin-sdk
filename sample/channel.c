@@ -64,11 +64,11 @@ example_event example_fault(const struct vehiqlabs_vci_channel* channel, uint32_
 
 int example_push(struct vehiqlabs_vci_channel* channel, const example_event* event)
 {
-	if (channel->count == EXAMPLE_QUEUE) {
+	if (channel->count == EXAMPLE_QUEUE_CAPACITY) {
 		channel->is_overrun = 1;
 		return 0;
 	}
-	channel->events[(channel->head + channel->count) % EXAMPLE_QUEUE] = *event;
+	channel->events[(channel->head + channel->count) % EXAMPLE_QUEUE_CAPACITY] = *event;
 	++channel->count;
 	return 1;
 }
@@ -77,12 +77,12 @@ int example_pop(struct vehiqlabs_vci_channel* channel, example_event* event)
 {
 	if (channel->count > 0) {
 		*event = channel->events[channel->head];
-		channel->head = (channel->head + 1u) % EXAMPLE_QUEUE;
+		channel->head = (channel->head + 1u) % EXAMPLE_QUEUE_CAPACITY;
 		--channel->count;
 		return 1;
 	}
 	if (channel->is_overrun) {
-		*event = example_fault(channel, vehiqlabs_VCI_FAULT_BUS, EXAMPLE_STATUS_OVERRUN);
+		*event = example_fault(channel, vehiqlabs_VCI_FAULT_BUS, EXAMPLE_OVERRUN_STATUS);
 		channel->is_overrun = 0;
 		return 1;
 	}

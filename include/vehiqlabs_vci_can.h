@@ -42,7 +42,7 @@ typedef struct vehiqlabs_vci_can_setup {
 	uint32_t reserved[2];
 } vehiqlabs_vci_can_setup;
 
-#define vehiqlabs_VCI_CAN_CHANNEL_FLAG_FD 0x2u
+#define vehiqlabs_VCI_CAN_CHANNEL_INFO_FLAG_FD 0x2u
 
 typedef struct vehiqlabs_vci_can_id {
 	uint32_t id;
