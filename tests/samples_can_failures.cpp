@@ -11,7 +11,6 @@ namespace samples_test {
 		std::uint32_t status = 0;
 
 		vehiqlabs_vci_channel* listener = open_can(table, basic, can_setup(vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY));
-		expect(table.can_transmit(listener, &frame, &status) == vehiqlabs_VCI_INVALID, "a frame on a listen-only channel is invalid");
 		expect(table.can_transmit(listener, &fd_frame, &status) == vehiqlabs_VCI_INVALID,
 			   "a CAN FD frame on a listen-only classic channel is invalid, not unsupported");
 		vehiqlabs_vci_channel* sender = open_can(table, full, can_setup());

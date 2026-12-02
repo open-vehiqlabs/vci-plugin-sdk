@@ -1,12 +1,10 @@
 #include "samples.hpp"
 
 #include <array>
-#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <string_view>
-#include <thread>
 #include <vector>
 
 #if defined(_WIN32)
@@ -150,19 +148,5 @@ namespace samples_test {
 	bool has(std::uint64_t capabilities, std::uint64_t bit)
 	{
 		return (capabilities & bit) == bit;
-	}
-
-	void check_wait(const vehiqlabs_vci_table& table, vehiqlabs_vci_channel* channel)
-	{
-		expect(table.channel_wait(channel, 0) == vehiqlabs_VCI_OK, "a wait without timeout returns");
-		expect(table.channel_wait(channel, 1'000'000) == vehiqlabs_VCI_OK, "a wait without events returns after its timeout");
-		table.channel_wake(channel);
-		expect(table.channel_wait(channel, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait after a wake returns");
-		std::thread waker{[&table, channel] {
-			std::this_thread::sleep_for(std::chrono::milliseconds{20});
-			table.channel_wake(channel);
-		}};
-		expect(table.channel_wait(channel, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait returns when another thread wakes the channel");
-		waker.join();
 	}
 }

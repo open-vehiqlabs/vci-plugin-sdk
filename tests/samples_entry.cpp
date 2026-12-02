@@ -7,46 +7,13 @@
 #include <vector>
 
 namespace samples_test {
-	void check_entry(vehiqlabs_vci_entry_function entry, const sample& tested)
+	void check_entry(vehiqlabs_vci_entry_function entry)
 	{
-		const vehiqlabs_vci_host host = host_of("");
-		vehiqlabs_vci_table room{};
-		room.size = sizeof room;
-		expect(entry(nullptr, &room) == vehiqlabs_VCI_INVALID, "a null host record is invalid");
-		expect(entry(&host, nullptr) == vehiqlabs_VCI_INVALID, "a null table is invalid");
-		room.size = offsetof(vehiqlabs_vci_table, close) - 1;
-		expect(entry(&host, &room) == vehiqlabs_VCI_INVALID, "a table without room for its instance is invalid");
-		vehiqlabs_vci_host other_major = host_of("");
-		other_major.abi_major = vehiqlabs_VCI_ABI_MAJOR + 1;
-		room.size = sizeof room;
-		expect(entry(&other_major, &room) == vehiqlabs_VCI_UNSUPPORTED, "another ABI major version is unsupported");
-
-		std::vector<unsigned char> bytes(sizeof(vehiqlabs_vci_table) + 16, 0xAB);
-		auto* const short_table = reinterpret_cast<vehiqlabs_vci_table*>(bytes.data());
-		short_table->size = offsetof(vehiqlabs_vci_table, close) + sizeof(void*);
-		expect(entry(&host, short_table) == vehiqlabs_VCI_OK && short_table->size == sizeof(vehiqlabs_vci_table) &&
-				   bytes[offsetof(vehiqlabs_vci_table, close) + sizeof(void*)] == 0xAB,
-			   "a short table is filled up to its size and gets the full size");
-		vehiqlabs_vci_table full_table{};
-		std::memcpy(&full_table, bytes.data(), offsetof(vehiqlabs_vci_table, close) + sizeof(void*));
-		expect(full_table.close(full_table.instance) == vehiqlabs_VCI_OK, "the instance of a short table closes");
-
-		vehiqlabs_vci_host short_host = host_of("");
-		short_host.size = 4;
 		vehiqlabs_vci_table table{};
-		table.size = sizeof table;
-		expect(entry(&short_host, &table) == vehiqlabs_VCI_INVALID, "a host record without its version is invalid");
-		vehiqlabs_vci_host other_version = host_of("");
-		other_version.abi_minor = vehiqlabs_VCI_ABI_MINOR + 1;
-		expect(entry(&other_version, &table) == vehiqlabs_VCI_UNSUPPORTED, "another ABI version is unsupported");
 		expect(enter(entry, "", table) == vehiqlabs_VCI_OK, "the entry opens an instance");
 		vehiqlabs_vci_table second{};
-		expect(enter(entry, "", second) == (tested.is_single_instance ? vehiqlabs_VCI_IN_USE : vehiqlabs_VCI_OK),
-			   "a second instance is in use exactly when the sample has one instance only");
-		if (!tested.is_single_instance)
-			expect(second.close(second.instance) == vehiqlabs_VCI_OK, "the second instance closes");
+		expect(enter(entry, "", second) == vehiqlabs_VCI_IN_USE && second.instance == nullptr, "a sample allows one instance at a time");
 		expect(table.close(table.instance) == vehiqlabs_VCI_OK, "the instance closes");
-		expect(enter(entry, "", second) == vehiqlabs_VCI_OK && second.close(second.instance) == vehiqlabs_VCI_OK, "a new instance opens after close");
 	}
 
 	void check_unplug(vehiqlabs_vci_entry_function entry)

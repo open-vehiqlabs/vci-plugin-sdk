@@ -33,10 +33,13 @@ jobs:
           cmake --build build
       - name: Run the tests
         run: ctest --test-dir build --output-on-failure
-      - name: Build with the documented compiler commands
+      - name: Build and test with the documented commands
         run: |
           cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
           c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+          c++ -std=c++23 -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude tests/contract*.cpp -o contract -ldl -pthread
+          ./contract ./example_vci.so --partner 2
+          ./contract ./example_cpp_vci.so --partner 2
       - name: Check the exported entry
         run: |
           nm -D --defined-only build/example_vci.so | grep -w vehiqlabs_vci_entry

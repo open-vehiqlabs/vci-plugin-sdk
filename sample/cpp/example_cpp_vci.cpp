@@ -65,6 +65,18 @@ namespace example {
 					.day = EXAMPLE_RELEASE_DAY,
 					.reserved = {}};
 		}
+
+		std::mutex& instance_guard()
+		{
+			static std::mutex guard;
+			return guard;
+		}
+
+		bool& is_instance_open()
+		{
+			static bool is_open = false;
+			return is_open;
+		}
 	}
 
 	Device::Device(Bus& shared, std::size_t own_port) noexcept : bus{shared}, port{own_port}
@@ -88,9 +100,19 @@ namespace example {
 		const answer<std::optional<std::uint64_t>> unplug_after = frames_until_unplug(config);
 		if (!unplug_after)
 			return std::unexpected{unplug_after.error()};
+		const std::scoped_lock lock{instance_guard()};
+		if (is_instance_open())
+			return std::unexpected{vehiqlabs_VCI_IN_USE};
 		auto instance = std::make_unique<Instance>();
 		instance->bus.frames_until_unplug = *unplug_after;
+		is_instance_open() = true;
 		return instance;
+	}
+
+	Instance::~Instance()
+	{
+		const std::scoped_lock lock{instance_guard()};
+		is_instance_open() = false;
 	}
 
 	std::array<vehiqlabs_vci_module_type, EXAMPLE_MODULE_TYPE_COUNT> Instance::module_types() noexcept

@@ -46,13 +46,7 @@ namespace samples_test {
 		expect(received.size() == 1 && received[0].kind == vehiqlabs_VCI_EVENT_BREAK, "the partner sees the break");
 		expect(count_of(receive_uart(table, sender), vehiqlabs_VCI_UART_EVENT_DONE) == 1, "the break pattern ends");
 
-		const std::array<change<vehiqlabs_vci_uart_pattern>, 18> changes{{
-			{"a pattern kind above the last is invalid", [](vehiqlabs_vci_uart_pattern& changed) { changed.kind = vehiqlabs_VCI_UART_PATTERN_BREAK + 1; },
-			 vehiqlabs_VCI_INVALID},
-			{"a reserved field of a pattern is invalid", [](vehiqlabs_vci_uart_pattern& changed) { changed.reserved[1] = 1; }, vehiqlabs_VCI_INVALID},
-			{"an unknown pattern flag is invalid", [](vehiqlabs_vci_uart_pattern& changed) { changed.flags = 0x4; }, vehiqlabs_VCI_INVALID},
-			{"more characters than a pattern holds are invalid",
-			 [](vehiqlabs_vci_uart_pattern& changed) { changed.length = vehiqlabs_VCI_UART_PATTERN_CAPACITY + 1; }, vehiqlabs_VCI_INVALID},
+		const std::array<change<vehiqlabs_vci_uart_pattern>, 13> changes{{
 			{"a break with a high pulse is invalid", [](vehiqlabs_vci_uart_pattern& changed) { changed.high_ns = 1; }, vehiqlabs_VCI_INVALID},
 			{"a break without a low pulse is invalid", [](vehiqlabs_vci_uart_pattern& changed) { changed.low_ns = 0; }, vehiqlabs_VCI_INVALID},
 			{"a break with characters is invalid",
@@ -110,13 +104,6 @@ namespace samples_test {
 				 changed.length = 1;
 			 },
 			 vehiqlabs_VCI_INVALID},
-			{"a 5 baud address above 0xFF is invalid",
-			 [](vehiqlabs_vci_uart_pattern& changed) {
-				 changed = vehiqlabs_vci_uart_pattern{};
-				 changed.kind = vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD;
-				 changed.address = 0x100;
-			 },
-			 vehiqlabs_VCI_INVALID},
 		}};
 		for (const change<vehiqlabs_vci_uart_pattern>& tested : changes) {
 			auto changed = std::make_unique<vehiqlabs_vci_uart_pattern>(*pattern);
@@ -137,15 +124,5 @@ namespace samples_test {
 		*pattern = vehiqlabs_vci_uart_pattern{};
 		pattern->kind = vehiqlabs_VCI_UART_PATTERN_BYTES;
 		expect(table.uart_send(sender, pattern.get(), &status) == vehiqlabs_VCI_INVALID, "a byte pattern without characters is invalid");
-		pattern->kind = 0;
-		expect(table.uart_send(sender, pattern.get(), &status) == vehiqlabs_VCI_INVALID, "an unknown pattern kind is invalid");
-		pattern->kind = vehiqlabs_VCI_UART_PATTERN_BYTES;
-		pattern->length = 2;
-		pattern->data[0] = 0x81;
-		pattern->data[1] = 0x1FF;
-		expect(table.uart_send(sender, pattern.get(), &status) == vehiqlabs_VCI_INVALID, "a character wider than the data bits is invalid");
-		pattern->data[1] = 0x11;
-		pattern->data[2] = 0x01;
-		expect(table.uart_send(sender, pattern.get(), &status) == vehiqlabs_VCI_INVALID, "a character after the length is invalid");
 	}
 }

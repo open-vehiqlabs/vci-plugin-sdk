@@ -101,6 +101,11 @@ namespace example {
 	public:
 		static constexpr std::uint64_t capabilities = full_capabilities | basic_capabilities;
 
+		Instance() = default;
+		Instance(const Instance&) = delete;
+		Instance& operator=(const Instance&) = delete;
+		~Instance();
+
 		static opening<Instance> open(const vehiqlabs_vci_host& host, std::string_view config);
 		static std::array<vehiqlabs_vci_module_type, EXAMPLE_MODULE_TYPE_COUNT> module_types() noexcept;
 		static answer<std::array<vehiqlabs_vci_route, 1>> module_routes(std::uint32_t type) noexcept;

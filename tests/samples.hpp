@@ -18,7 +18,6 @@ namespace samples_test {
 		std::uint64_t full_capabilities;
 		std::uint64_t basic_capabilities;
 		std::uint32_t route_count;
-		bool is_single_instance;
 		bool can_unplug;
 	};
 	constexpr std::uint32_t queue_capacity = EXAMPLE_QUEUE_CAPACITY;
@@ -62,17 +61,13 @@ namespace samples_test {
 	std::vector<vehiqlabs_vci_can_event> receive_can(const vehiqlabs_vci_table& table, vehiqlabs_vci_channel* channel);
 	std::vector<vehiqlabs_vci_uart_event> receive_uart(const vehiqlabs_vci_table& table, vehiqlabs_vci_channel* channel);
 	bool has(std::uint64_t capabilities, std::uint64_t bit);
-	void check_wait(const vehiqlabs_vci_table& table, vehiqlabs_vci_channel* channel);
-	void check_capabilities(const vehiqlabs_vci_table& table);
 	void check_listings(const vehiqlabs_vci_table& table, const sample& tested);
-	void check_devices(const vehiqlabs_vci_table& table);
 	void check_identity(const vehiqlabs_vci_table& table, const sample& tested);
 	void check_sample(vehiqlabs_vci_entry_function entry, const sample& tested);
-	void check_entry(vehiqlabs_vci_entry_function entry, const sample& tested);
+	void check_entry(vehiqlabs_vci_entry_function entry);
 	void check_unplug(vehiqlabs_vci_entry_function entry);
 	void check_configuration(vehiqlabs_vci_entry_function entry);
 	void check_can_setup_changes(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, bool has_fd);
-	void check_can_setups(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, bool has_fd);
 	void check_can_frames(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* full, vehiqlabs_vci_device* basic);
 	void check_can_fd(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* full, vehiqlabs_vci_device* basic);
 	void check_can(const vehiqlabs_vci_table& table, const sample& tested);
