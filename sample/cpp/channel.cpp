@@ -1,7 +1,5 @@
 #include "example_cpp_vci.hpp"
 
-#include <chrono>
-
 namespace example {
 	void describe(vehiqlabs_vci_channel_info& info, std::uint32_t flags) noexcept
 	{
@@ -12,7 +10,8 @@ namespace example {
 		info.delivery_latency_ns = EXAMPLE_DELIVERY_LATENCY_NS;
 	}
 
-	Can::Can(Bus& shared, std::size_t own_port, const vehiqlabs_vci_can_setup& opened) noexcept : bus{shared}, port{own_port}, setup{opened}
+	Can::Can(Bus& shared, std::size_t own_port, const vehiqlabs_vci_can_setup& opened) noexcept
+		: bus{shared}, port{own_port}, setup{opened}, queue{shared.guard, shared.changed, EXAMPLE_QUEUE_CAPACITY}
 	{
 	}
 
@@ -40,49 +39,20 @@ namespace example {
 		return event;
 	}
 
-	void Can::push(const vehiqlabs_vci_can_event& event)
-	{
-		if (queue.size() == EXAMPLE_QUEUE_CAPACITY)
-			is_overrun = true;
-		else
-			queue.push_back(event);
-	}
-
-	std::optional<vehiqlabs_vci_can_event> Can::pop()
-	{
-		if (!queue.empty()) {
-			const vehiqlabs_vci_can_event event = queue.front();
-			queue.pop_front();
-			return event;
-		}
-		if (is_overrun) {
-			is_overrun = false;
-			return fault(vehiqlabs_VCI_FAULT_BUS, EXAMPLE_OVERRUN_STATUS);
-		}
-		return std::nullopt;
-	}
-
 	result Can::wait(std::uint64_t timeout_ns)
 	{
-		std::unique_lock lock{bus.guard};
-		const auto is_ready = [this] { return !queue.empty() || is_overrun || is_woken; };
-		const std::chrono::nanoseconds limit{static_cast<std::chrono::nanoseconds::rep>(std::min(timeout_ns, EXAMPLE_LONGEST_WAIT_NS))};
-		if (timeout_ns > 0)
-			(void)bus.changed.wait_for(lock, limit, is_ready);
-		is_woken = false;
+		queue.wait(timeout_ns, EXAMPLE_LONGEST_WAIT_NS);
 		return vehiqlabs_VCI_OK;
 	}
 
 	void Can::wake()
 	{
-		const std::scoped_lock lock{bus.guard};
-		is_woken = true;
-		bus.changed.notify_all();
+		queue.wake();
 	}
 
 	void Can::lose()
 	{
-		push(fault(vehiqlabs_VCI_FAULT_LOST, 0));
+		queue.push(fault(vehiqlabs_VCI_FAULT_LOST, 0));
 	}
 
 	void Bus::unplug()

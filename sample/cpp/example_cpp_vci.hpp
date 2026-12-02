@@ -1,6 +1,7 @@
 #ifndef EXAMPLE_CPP_VCI_HPP
 #define EXAMPLE_CPP_VCI_HPP
 
+#include "event_queue.hpp"
 #include "example_devices.h"
 
 #include <algorithm>
@@ -8,7 +9,6 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -67,17 +67,13 @@ namespace example {
 		Can* peer() const noexcept;
 		vehiqlabs_vci_can_event fault(std::uint32_t code, std::uint32_t driver_status) const noexcept;
 		vehiqlabs_vci_can_event frame_event(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame& frame) const noexcept;
-		void push(const vehiqlabs_vci_can_event& event);
-		std::optional<vehiqlabs_vci_can_event> pop();
 		void deliver(const vehiqlabs_vci_can_frame& frame);
 
 		Bus& bus;
 		const std::size_t port;
 		vehiqlabs_vci_can_setup setup;
-		std::deque<vehiqlabs_vci_can_event> queue;
-		bool is_woken = false;
+		EventQueue queue;
 		bool is_stopped = false;
-		bool is_overrun = false;
 	};
 
 	class Device {

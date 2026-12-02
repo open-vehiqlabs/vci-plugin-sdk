@@ -73,7 +73,8 @@ namespace two_port {
 		}
 	}
 
-	Can::Can(Hardware& shared, std::size_t own_port, const vehiqlabs_vci_can_setup& opened) noexcept : hardware{shared}, port{own_port}, setup{opened}
+	Can::Can(Hardware& shared, std::size_t own_port, const vehiqlabs_vci_can_setup& opened) noexcept
+		: hardware{shared}, port{own_port}, setup{opened}, queue{shared.guard, shared.changed, queue_capacity}
 	{
 	}
 
@@ -84,7 +85,7 @@ namespace two_port {
 		return vehiqlabs_VCI_OK;
 	}
 
-	void Can::push(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame* frame)
+	vehiqlabs_vci_can_event Can::event_of(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame* frame) const
 	{
 		vehiqlabs_vci_can_event event{};
 		event.timestamp_ns = hardware.clock_ns;
@@ -93,22 +94,22 @@ namespace two_port {
 		event.code = code;
 		if (frame != nullptr)
 			event.frame = *frame;
-		queue.push_back(event);
+		return event;
 	}
 
 	void Can::deliver(const vehiqlabs_vci_can_frame& frame)
 	{
 		hardware.clock_ns += (64 + 8 * std::uint64_t{frame.length}) * ns_per_second / setup.nominal.bit_rate;
 		Can* const other = hardware.ports.at((port + 1) % port_count);
-		const bool hears = other != nullptr && other->setup.nominal.bit_rate == setup.nominal.bit_rate && other->queue.size() < queue_capacity;
+		const bool hears = other != nullptr && other->setup.nominal.bit_rate == setup.nominal.bit_rate && other->queue.has_room(1);
 		if (hears && (other->setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) == 0) {
-			other->push(vehiqlabs_VCI_EVENT_FRAME, 0, &frame);
-			push(vehiqlabs_VCI_EVENT_ECHO, 0, &frame);
+			other->queue.push(event_of(vehiqlabs_VCI_EVENT_FRAME, 0, &frame));
+			queue.push(event_of(vehiqlabs_VCI_EVENT_ECHO, 0, &frame));
 		}
 		else {
 			if ((setup.flags & (vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR)) == 0)
-				push(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_BUS, nullptr);
-			push(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, &frame);
+				queue.push(event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_BUS, nullptr));
+			queue.push(event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, &frame));
 			is_stopped = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR) != 0;
 		}
 		hardware.changed.notify_all();
@@ -124,7 +125,7 @@ namespace two_port {
 		const std::scoped_lock lock{hardware.guard};
 		if (is_stopped)
 			return vehiqlabs_VCI_IO;
-		if (queue.size() + own_events_per_frame > queue_capacity)
+		if (!queue.has_room(own_events_per_frame))
 			return vehiqlabs_VCI_BUSY;
 		deliver(frame);
 		return vehiqlabs_VCI_OK;
@@ -133,26 +134,18 @@ namespace two_port {
 	answer<std::size_t> Can::receive(std::span<vehiqlabs_vci_can_event> events)
 	{
 		const std::scoped_lock lock{hardware.guard};
-		const std::size_t count = std::min(events.size(), queue.size());
-		std::ranges::copy(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(count), events.begin());
-		queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(count));
-		return count;
+		return queue.take(events, event_of(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_BUS, nullptr));
 	}
 
 	result Can::wait(std::uint64_t timeout_ns)
 	{
-		std::unique_lock lock{hardware.guard};
-		const std::chrono::nanoseconds limit{static_cast<std::chrono::nanoseconds::rep>(std::min(timeout_ns, longest_wait_ns))};
-		(void)hardware.changed.wait_for(lock, limit, [this] { return !queue.empty() || is_woken; });
-		is_woken = false;
+		queue.wait(timeout_ns, longest_wait_ns);
 		return vehiqlabs_VCI_OK;
 	}
 
 	void Can::wake()
 	{
-		const std::scoped_lock lock{hardware.guard};
-		is_woken = true;
-		hardware.changed.notify_all();
+		queue.wake();
 	}
 
 	Device::Device(Hardware& shared) noexcept : hardware{shared}

@@ -67,9 +67,10 @@ namespace contract_test {
 				expect(table.uart_send(line.handle, changed.get(), &status) == change.expected, change.what);
 			}
 			std::vector<vehiqlabs_vci_uart_event> own;
-			expect(send_retrying(table, table.uart_send, table.uart_receive, line, *pattern, own) == vehiqlabs_VCI_OK,
+			expect(send_retrying(table, table.uart_send, table.uart_receive, line, *pattern, own, uart_pattern_ns(*pattern, line.rate)) ==
+					   vehiqlabs_VCI_OK,
 				   "a byte pattern is accepted, at once or after vehiqlabs_VCI_BUSY");
-			own = collect(table, table.uart_receive, line, 1, is_end, own);
+			own = collect(table, table.uart_receive, line, 1, is_end, uart_pattern_ns(*pattern, line.rate), own);
 			const bool has_echoes = (line.info.flags & vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO) != 0;
 			const bool is_done = !own.empty() && own.back().kind == vehiqlabs_VCI_UART_EVENT_DONE;
 			expect(!own.empty() && own.front().kind == vehiqlabs_VCI_UART_EVENT_START && own.front().value == vehiqlabs_VCI_UART_PATTERN_BYTES &&
@@ -110,28 +111,36 @@ namespace contract_test {
 				return;
 			std::vector<vehiqlabs_vci_uart_event> own;
 			const auto bytes = pattern_of(vehiqlabs_VCI_UART_PATTERN_BYTES, {0x81, 0x11});
-			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *bytes, own) == vehiqlabs_VCI_OK, "a byte pattern is accepted");
-			const std::vector<vehiqlabs_vci_uart_event> received = collect(table, table.uart_receive, receiver, 2, is_byte);
+			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *bytes, own, uart_pattern_ns(*bytes, sender.rate)) ==
+					   vehiqlabs_VCI_OK,
+				   "a byte pattern is accepted");
+			const std::vector<vehiqlabs_vci_uart_event> received =
+				collect(table, table.uart_receive, receiver, 2, is_byte, uart_pattern_ns(*bytes, receiver.rate));
 			expect(values_of(received, vehiqlabs_VCI_UART_EVENT_BYTE) == std::vector<std::uint32_t>{0x81, 0x11}, "the partner receives the characters");
 			expect(is_timed(received, receiver.info.time_source), "received characters carry timestamps as the channel declares, in order");
-			own = collect(table, table.uart_receive, sender, 1, is_end, own);
+			own = collect(table, table.uart_receive, sender, 1, is_end, uart_pattern_ns(*bytes, sender.rate), own);
 			own.clear();
 			const auto wake_up = pattern_of(vehiqlabs_VCI_UART_PATTERN_WAKE_UP, {0x81});
 			wake_up->low_ns = 25'000'000;
 			wake_up->high_ns = 25'000'000;
-			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *wake_up, own) == vehiqlabs_VCI_OK, "a wake-up pattern is accepted");
-			const std::vector<vehiqlabs_vci_uart_event> woken = collect(table, table.uart_receive, receiver, 1, is_byte);
+			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *wake_up, own, uart_pattern_ns(*wake_up, sender.rate)) ==
+					   vehiqlabs_VCI_OK,
+				   "a wake-up pattern is accepted");
+			const std::vector<vehiqlabs_vci_uart_event> woken =
+				collect(table, table.uart_receive, receiver, 1, is_byte, uart_pattern_ns(*wake_up, receiver.rate));
 			expect(woken.size() >= 2 && woken.front().kind == vehiqlabs_VCI_EVENT_BREAK &&
 					   values_of(woken, vehiqlabs_VCI_UART_EVENT_BYTE) == std::vector<std::uint32_t>{0x81},
 				   "the partner sees the low pulse of a wake-up as a break and then the character");
-			own = collect(table, table.uart_receive, sender, 1, is_end, own);
+			own = collect(table, table.uart_receive, sender, 1, is_end, uart_pattern_ns(*wake_up, sender.rate), own);
 			own.clear();
 			if (has(type_of(tested).capabilities, vehiqlabs_VCI_CAP_UART_FIVE_BAUD)) {
 				auto address = pattern_of(vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD, {});
 				address->address = 0x33;
-				expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *address, own) == vehiqlabs_VCI_OK,
+				expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *address, own, uart_pattern_ns(*address, sender.rate)) ==
+						   vehiqlabs_VCI_OK,
 					   "a 5 baud address is accepted");
-				const std::vector<vehiqlabs_vci_uart_event> addressed = collect(table, table.uart_receive, receiver, 1, is_byte);
+				const std::vector<vehiqlabs_vci_uart_event> addressed =
+					collect(table, table.uart_receive, receiver, 1, is_byte, uart_pattern_ns(*address, receiver.rate));
 				expect(addressed.size() == 1 && addressed[0].value == 0x33 && (addressed[0].flags & vehiqlabs_VCI_UART_EVENT_FLAG_FIVE_BAUD) != 0,
 					   "the partner receives a 5 baud address marked as such");
 			}
@@ -146,6 +155,8 @@ namespace contract_test {
 			if (!has(type_of(tested).capabilities, vehiqlabs_VCI_CAP_UART_RETIME)) {
 				expect(table.uart_set_baud_rate(line.handle, route.lowest_rate) == vehiqlabs_VCI_UNSUPPORTED,
 					   "a module type without retiming cannot change the baud rate");
+				expect(table.uart_set_baud_rate(line.handle, 0) == vehiqlabs_VCI_UNSUPPORTED,
+					   "a module type without retiming answers unsupported without judging the baud rate");
 				return;
 			}
 			expect(table.uart_set_baud_rate(line.handle, 0) == vehiqlabs_VCI_INVALID, "a baud rate of 0 is invalid");

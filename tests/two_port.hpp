@@ -5,7 +5,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
+#include <event_queue.hpp>
 #include <mutex>
 #include <span>
 #include <string_view>
@@ -48,14 +48,13 @@ namespace two_port {
 		answer<std::size_t> receive(std::span<vehiqlabs_vci_can_event> events);
 
 	private:
-		void push(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame* frame);
+		vehiqlabs_vci_can_event event_of(std::uint32_t kind, std::uint32_t code, const vehiqlabs_vci_can_frame* frame) const;
 		void deliver(const vehiqlabs_vci_can_frame& frame);
 
 		Hardware& hardware;
 		const std::size_t port;
 		const vehiqlabs_vci_can_setup setup;
-		std::deque<vehiqlabs_vci_can_event> queue;
-		bool is_woken = false;
+		example::EventQueue queue;
 		bool is_stopped = false;
 	};
 

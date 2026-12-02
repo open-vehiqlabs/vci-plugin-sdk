@@ -19,7 +19,7 @@ cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude yours/*.c -o yours_v
 rm -rf yours yours_vci.so
 
 mkdir yours
-cp sample/example_devices.h sample/cpp/example_cpp_vci.hpp sample/cpp/example_cpp_vci.cpp sample/cpp/channel.cpp sample/cpp/can.cpp sample/exports.def yours/
+cp sample/example_devices.h sample/cpp/event_queue.hpp sample/cpp/example_cpp_vci.hpp sample/cpp/example_cpp_vci.cpp sample/cpp/channel.cpp sample/cpp/can.cpp sample/exports.def yours/
 rename_sample
 c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude yours/*.cpp -o yours_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 ./contract ./yours_vci.so

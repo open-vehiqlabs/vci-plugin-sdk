@@ -11,10 +11,11 @@ import sys
 
 commands = json.load(open(sys.argv[1]))
 kept = []
-files = set()
+variants = set()
 for command in commands:
-    if '-DREJECTED_' not in command['command'] and command['file'] not in files:
-        files.add(command['file'])
+    variant = (command['file'], tuple(sorted(argument for argument in command['command'].split() if argument.startswith('-D'))))
+    if '-DREJECTED_' not in command['command'] and variant not in variants:
+        variants.add(variant)
         kept.append(command)
 json.dump(kept, open(sys.argv[2], 'w'), indent=1)
 PYTHON

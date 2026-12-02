@@ -124,6 +124,7 @@ namespace contract_test {
 	int32_t open_uart(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, const vehiqlabs_vci_uart_setup& setup, channel& opened)
 	{
 		opened.table = &table;
+		opened.rate = setup.baud_rate;
 		const int32_t result = table.uart_open(device, &setup, &opened.handle, &opened.info);
 		if (result != vehiqlabs_VCI_OK)
 			opened.handle = nullptr;

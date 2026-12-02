@@ -107,6 +107,46 @@ namespace contract_test {
 		return result == vehiqlabs_VCI_OK;
 	}
 
+	bool deadline::has_passed() const
+	{
+		return std::chrono::steady_clock::now() >= at;
+	}
+
+	void deadline::wait_on(const vehiqlabs_vci_table& table, const channel& waited) const
+	{
+		constexpr std::chrono::milliseconds longest_step{100};
+		constexpr std::chrono::milliseconds pause{1};
+		const auto started = std::chrono::steady_clock::now();
+		const auto step = std::min<std::chrono::nanoseconds>(at - started, longest_step);
+		(void)table.channel_wait(waited.handle, static_cast<std::uint64_t>(std::max<std::chrono::nanoseconds>(step, std::chrono::nanoseconds{0}).count()));
+		if (std::chrono::steady_clock::now() - started < pause)
+			std::this_thread::sleep_for(pause);
+	}
+
+	deadline deadline_of(const vehiqlabs_vci_channel_info& info, std::uint64_t transfer_ns)
+	{
+		constexpr std::uint64_t shortest_ns = 1'000'000'000;
+		constexpr std::uint64_t longest_ns = 10'000'000'000;
+		const std::uint64_t budget_ns = std::clamp<std::uint64_t>(std::uint64_t{info.delivery_latency_ns} + transfer_ns, shortest_ns, longest_ns);
+		return {.at = std::chrono::steady_clock::now() + std::chrono::nanoseconds{budget_ns}};
+	}
+
+	std::uint64_t can_frames_ns(std::size_t frames, std::uint32_t bit_rate)
+	{
+		constexpr std::uint64_t longest_frame_bits = 2 * (64 + 8 * vehiqlabs_VCI_CAN_FRAME_CAPACITY);
+		return frames * longest_frame_bits * 1'000'000'000 / std::max<std::uint32_t>(bit_rate, 1);
+	}
+
+	std::uint64_t uart_pattern_ns(const vehiqlabs_vci_uart_pattern& pattern, std::uint32_t baud_rate)
+	{
+		constexpr std::uint64_t character_bits = 13;
+		constexpr std::uint64_t five_baud_ns = 2'500'000'000;
+		const std::uint64_t character_ns = character_bits * 1'000'000'000 / std::max<std::uint32_t>(baud_rate, 1);
+		const std::uint64_t address_ns = pattern.kind == vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD ? five_baud_ns : 0;
+		return std::uint64_t{pattern.idle_ns} + pattern.low_ns + pattern.high_ns + address_ns +
+			   (std::uint64_t{pattern.length} + 1) * (character_ns + pattern.gap_ns);
+	}
+
 	void check_waits(const vehiqlabs_vci_table& table, const channel& waited)
 	{
 		constexpr std::uint64_t long_wait_ns = 5'000'000'000;

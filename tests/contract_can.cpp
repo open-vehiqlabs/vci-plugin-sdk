@@ -120,6 +120,7 @@ namespace contract_test {
 	int32_t open_can(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, const vehiqlabs_vci_can_setup& setup, channel& opened)
 	{
 		opened.table = &table;
+		opened.rate = setup.nominal.bit_rate;
 		const int32_t result = table.can_open(device, &setup, &opened.handle, &opened.info);
 		if (result != vehiqlabs_VCI_OK)
 			opened.handle = nullptr;

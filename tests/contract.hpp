@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -51,6 +52,7 @@ namespace contract_test {
 		const vehiqlabs_vci_table* table = nullptr;
 		vehiqlabs_vci_channel* handle = nullptr;
 		vehiqlabs_vci_channel_info info{};
+		std::uint32_t rate = 0;
 
 		channel() = default;
 		channel(const channel&) = delete;
@@ -97,6 +99,16 @@ namespace contract_test {
 															  const vehiqlabs_vci_route& route, std::uint32_t rate);
 	std::optional<vehiqlabs_vci_uart_setup> runnable_uart_setup(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device,
 																const vehiqlabs_vci_route& route, std::uint32_t rate);
+	struct deadline {
+		std::chrono::steady_clock::time_point at;
+
+		bool has_passed() const;
+		void wait_on(const vehiqlabs_vci_table& table, const channel& waited) const;
+	};
+
+	deadline deadline_of(const vehiqlabs_vci_channel_info& info, std::uint64_t transfer_ns);
+	std::uint64_t can_frames_ns(std::size_t frames, std::uint32_t bit_rate);
+	std::uint64_t uart_pattern_ns(const vehiqlabs_vci_uart_pattern& pattern, std::uint32_t baud_rate);
 	bool is_clean_event(const vehiqlabs_vci_can_event& event);
 	bool is_clean_event(const vehiqlabs_vci_uart_event& event);
 	vehiqlabs_vci_can_frame can_frame_of(std::uint32_t identifier, std::uint32_t length, std::uint32_t flags);
@@ -124,31 +136,29 @@ namespace contract_test {
 
 	template <class Event>
 	std::vector<Event> collect(const vehiqlabs_vci_table& table, receive_function<Event> receive, const channel& from, std::size_t wanted,
-							   bool (*is_counted)(const Event& event), std::vector<Event> received = {})
+							   bool (*is_counted)(const Event& event), std::uint64_t transfer_ns, std::vector<Event> received = {})
 	{
-		constexpr std::uint64_t round_ns = 100'000'000;
-		constexpr int rounds = 30;
-		for (int round = 0; round < rounds && static_cast<std::size_t>(std::ranges::count_if(received, is_counted)) < wanted; ++round)
+		const deadline until = deadline_of(from.info, transfer_ns);
+		while (static_cast<std::size_t>(std::ranges::count_if(received, is_counted)) < wanted && !until.has_passed())
 			if (!receive_ready(receive, from, received))
-				(void)table.channel_wait(from.handle, round_ns);
+				until.wait_on(table, from);
 		return received;
 	}
 
 	template <class Item, class Event>
 	int32_t send_retrying(const vehiqlabs_vci_table& table,
 						  int32_t(vehiqlabs_VCI_CALL* send)(vehiqlabs_vci_channel* channel, const Item* item, uint32_t* status),
-						  receive_function<Event> receive, const channel& sender, const Item& item, std::vector<Event>& own)
+						  receive_function<Event> receive, const channel& sender, const Item& item, std::vector<Event>& own, std::uint64_t transfer_ns)
 	{
-		constexpr int attempts = 50;
-		constexpr std::uint64_t pause_ns = 20'000'000;
-		int32_t result = vehiqlabs_VCI_BUSY;
-		for (int attempt = 0; attempt < attempts && result == vehiqlabs_VCI_BUSY; ++attempt) {
+		const deadline until = deadline_of(sender.info, transfer_ns);
+		while (true) {
 			std::uint32_t status = 0;
-			result = send(sender.handle, &item, &status);
-			if (result == vehiqlabs_VCI_BUSY && !receive_ready(receive, sender, own))
-				(void)table.channel_wait(sender.handle, pause_ns);
+			const int32_t result = send(sender.handle, &item, &status);
+			if (result != vehiqlabs_VCI_BUSY || until.has_passed())
+				return result;
+			if (!receive_ready(receive, sender, own))
+				until.wait_on(table, sender);
 		}
-		return result;
 	}
 
 	template <class Event>

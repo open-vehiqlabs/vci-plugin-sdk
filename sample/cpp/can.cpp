@@ -122,15 +122,15 @@ namespace example {
 		const bool hears = other != nullptr && other->setup.nominal.bit_rate == setup.nominal.bit_rate;
 		const bool acknowledges = hears && (other->setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_LISTEN_ONLY) == 0;
 		if (acknowledges) {
-			other->push(frame_event(vehiqlabs_VCI_EVENT_FRAME, 0, frame));
-			push(frame_event(vehiqlabs_VCI_EVENT_ECHO, 0, frame));
+			other->queue.push(frame_event(vehiqlabs_VCI_EVENT_FRAME, 0, frame));
+			queue.push(frame_event(vehiqlabs_VCI_EVENT_ECHO, 0, frame));
 		}
 		else {
 			if (hears)
-				other->push(fault(vehiqlabs_VCI_FAULT_BUS, 0));
+				other->queue.push(fault(vehiqlabs_VCI_FAULT_BUS, 0));
 			if ((setup.flags & (vehiqlabs_VCI_CAN_SETUP_FLAG_ONE_SHOT | vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR)) == 0)
-				push(fault(vehiqlabs_VCI_FAULT_BUS, 0));
-			push(frame_event(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, frame));
+				queue.push(fault(vehiqlabs_VCI_FAULT_BUS, 0));
+			queue.push(frame_event(vehiqlabs_VCI_EVENT_FAULT, vehiqlabs_VCI_FAULT_TRANSMISSION, frame));
 			is_stopped = (setup.flags & vehiqlabs_VCI_CAN_SETUP_FLAG_STOP_AT_OWN_ERROR) != 0;
 		}
 		if (bus.frames_until_unplug && --*bus.frames_until_unplug == 0)
@@ -150,7 +150,7 @@ namespace example {
 			return vehiqlabs_VCI_LOST;
 		if (is_stopped)
 			return vehiqlabs_VCI_IO;
-		if (queue.size() + EXAMPLE_OWN_EVENTS_PER_FRAME > EXAMPLE_QUEUE_CAPACITY)
+		if (!queue.has_room(EXAMPLE_OWN_EVENTS_PER_FRAME))
 			return vehiqlabs_VCI_BUSY;
 		deliver(frame);
 		return vehiqlabs_VCI_OK;
@@ -159,14 +159,7 @@ namespace example {
 	answer<std::size_t> Can::receive(std::span<vehiqlabs_vci_can_event> events)
 	{
 		const std::scoped_lock lock{bus.guard};
-		std::size_t count = 0;
-		while (count < events.size()) {
-			const std::optional<vehiqlabs_vci_can_event> event = pop();
-			if (!event)
-				break;
-			events[count++] = *event;
-		}
-		return count;
+		return queue.take(events, fault(vehiqlabs_VCI_FAULT_BUS, EXAMPLE_OVERRUN_STATUS));
 	}
 
 	result Can::set_timing(const vehiqlabs_vci_can_timing& nominal, const vehiqlabs_vci_can_timing& data)
