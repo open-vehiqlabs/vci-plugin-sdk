@@ -14,8 +14,7 @@ namespace samples_test {
 			   .full_capabilities = vehiqlabs_VCI_CAP_ROUTING | vehiqlabs_VCI_CAP_IDENTITY | vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_FD |
 									vehiqlabs_VCI_CAP_CAN_RETIME | vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_UART_FIVE_BAUD |
 									vehiqlabs_VCI_CAP_UART_RETIME,
-			   .basic_capabilities = vehiqlabs_VCI_CAP_ROUTING | vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_FD | vehiqlabs_VCI_CAP_UART |
-									 vehiqlabs_VCI_CAP_UART_FIVE_BAUD,
+			   .basic_capabilities = vehiqlabs_VCI_CAP_ROUTING | vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_FD | vehiqlabs_VCI_CAP_UART,
 			   .route_count = 3,
 			   .can_unplug = false},
 		sample{.plugin = "example_cpp_vci",

@@ -12,6 +12,7 @@ clang++ -std=c++23 -stdlib=libc++ -Iinclude tests/contract*.cpp -o "$build/contr
 clang++ -std=c++23 -stdlib=libc++ -Iinclude -Isample tests/samples*.cpp -o "$build/samples" -ldl
 
 LLVM_PROFILE_FILE="$build/c-contract.profraw" "$build/contract" "$build/example_vci.so" --partner 2
+LLVM_PROFILE_FILE="$build/c-basic.profraw" "$build/contract" "$build/example_vci.so" --device 2 --partner 1
 LLVM_PROFILE_FILE="$build/c-sample.profraw" "$build/samples" "$build/example_vci.so" example_vci
 LLVM_PROFILE_FILE="$build/cpp-contract.profraw" "$build/contract" "$build/example_cpp_vci.so" --partner 2
 LLVM_PROFILE_FILE="$build/cpp-sample.profraw" "$build/samples" "$build/example_cpp_vci.so" example_cpp_vci

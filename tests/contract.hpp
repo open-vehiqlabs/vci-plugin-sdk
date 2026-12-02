@@ -3,12 +3,14 @@
 
 #include <vehiqlabs_vci.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace contract_test {
@@ -19,6 +21,12 @@ namespace contract_test {
 		std::optional<std::uint64_t> partner_device;
 		std::optional<std::uint32_t> partner_controller;
 		bool is_acknowledged = false;
+	};
+
+	enum class outcome {
+		passed,
+		skipped,
+		failed,
 	};
 
 	struct opened_device {
@@ -65,9 +73,11 @@ namespace contract_test {
 
 	int& failures();
 	bool expect(bool is_met, const char* what);
+	outcome passed_if(bool is_met);
 	void skip(const char* what);
 	bool has(std::uint64_t capabilities, std::uint64_t bit);
 	bool is_text(std::span<const char, vehiqlabs_VCI_TEXT_SIZE> field, bool may_be_empty);
+	std::string_view text_of(std::span<const char, vehiqlabs_VCI_TEXT_SIZE> field);
 	bool is_zero(const void* bytes, std::size_t size);
 	vehiqlabs_vci_host host_of(const std::string& config);
 	int32_t enter(const session& tested, vehiqlabs_vci_table& table);
@@ -87,6 +97,8 @@ namespace contract_test {
 															  const vehiqlabs_vci_route& route, std::uint32_t rate);
 	std::optional<vehiqlabs_vci_uart_setup> runnable_uart_setup(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device,
 																const vehiqlabs_vci_route& route, std::uint32_t rate);
+	bool is_clean_event(const vehiqlabs_vci_can_event& event);
+	bool is_clean_event(const vehiqlabs_vci_uart_event& event);
 	vehiqlabs_vci_can_frame can_frame_of(std::uint32_t identifier, std::uint32_t length, std::uint32_t flags);
 	int32_t open_can(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, const vehiqlabs_vci_can_setup& setup, channel& opened);
 	int32_t open_uart(const vehiqlabs_vci_table& table, vehiqlabs_vci_device* device, const vehiqlabs_vci_uart_setup& setup, channel& opened);
@@ -95,26 +107,48 @@ namespace contract_test {
 						   const vehiqlabs_vci_can_setup& partner_setup);
 
 	template <class Event>
+	bool receive_ready(receive_function<Event> receive, const channel& from, std::vector<Event>& received)
+	{
+		std::array<Event, 16> events{};
+		std::uint32_t count = 0;
+		if (receive(from.handle, events.data(), static_cast<std::uint32_t>(events.size()), &count) != vehiqlabs_VCI_OK || count > events.size())
+			return false;
+		bool is_clean = true;
+		for (std::uint32_t index = 0; index < count; ++index) {
+			received.push_back(events[index]);
+			is_clean = is_clean && is_clean_event(events[index]);
+		}
+		expect(is_clean, "a received event has zero reserved fields and only defined flags");
+		return count != 0;
+	}
+
+	template <class Event>
 	std::vector<Event> collect(const vehiqlabs_vci_table& table, receive_function<Event> receive, const channel& from, std::size_t wanted,
-							   bool (*is_counted)(const Event& event))
+							   bool (*is_counted)(const Event& event), std::vector<Event> received = {})
 	{
 		constexpr std::uint64_t round_ns = 100'000'000;
-		constexpr int rounds = 20;
-		std::vector<Event> received;
-		std::size_t counted = 0;
-		for (int round = 0; round < rounds && counted < wanted; ++round) {
-			std::array<Event, 16> events{};
-			std::uint32_t count = 0;
-			if (receive(from.handle, events.data(), static_cast<std::uint32_t>(events.size()), &count) != vehiqlabs_VCI_OK)
-				break;
-			for (std::uint32_t index = 0; index < count; ++index) {
-				received.push_back(events[index]);
-				counted += is_counted(events[index]) ? 1 : 0;
-			}
-			if (count == 0 && counted < wanted)
+		constexpr int rounds = 30;
+		for (int round = 0; round < rounds && static_cast<std::size_t>(std::ranges::count_if(received, is_counted)) < wanted; ++round)
+			if (!receive_ready(receive, from, received))
 				(void)table.channel_wait(from.handle, round_ns);
-		}
 		return received;
+	}
+
+	template <class Item, class Event>
+	int32_t send_retrying(const vehiqlabs_vci_table& table,
+						  int32_t(vehiqlabs_VCI_CALL* send)(vehiqlabs_vci_channel* channel, const Item* item, uint32_t* status),
+						  receive_function<Event> receive, const channel& sender, const Item& item, std::vector<Event>& own)
+	{
+		constexpr int attempts = 50;
+		constexpr std::uint64_t pause_ns = 20'000'000;
+		int32_t result = vehiqlabs_VCI_BUSY;
+		for (int attempt = 0; attempt < attempts && result == vehiqlabs_VCI_BUSY; ++attempt) {
+			std::uint32_t status = 0;
+			result = send(sender.handle, &item, &status);
+			if (result == vehiqlabs_VCI_BUSY && !receive_ready(receive, sender, own))
+				(void)table.channel_wait(sender.handle, pause_ns);
+		}
+		return result;
 	}
 
 	template <class Event>
@@ -132,18 +166,18 @@ namespace contract_test {
 		return true;
 	}
 
-	bool check_entry(session& tested);
-	bool check_table(session& tested);
-	bool check_module_types(session& tested);
-	bool check_devices(session& tested);
-	bool open_devices(session& tested);
-	bool check_identity(session& tested);
-	bool check_can_setups(session& tested);
-	bool check_can(session& tested);
-	bool check_uart_setups(session& tested);
-	bool check_uart(session& tested);
+	outcome check_entry(session& tested);
+	outcome check_table(session& tested);
+	outcome check_module_types(session& tested);
+	outcome check_devices(session& tested);
+	outcome open_devices(session& tested);
+	outcome check_identity(session& tested);
+	outcome check_can_setups(session& tested);
+	outcome check_can(session& tested);
+	outcome check_uart_setups(session& tested);
+	outcome check_uart(session& tested);
 	void report_unchecked(const session& tested);
-	bool close_all(session& tested);
+	outcome close_all(session& tested);
 }
 
 #endif

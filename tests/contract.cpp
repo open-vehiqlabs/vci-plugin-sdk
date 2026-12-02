@@ -13,7 +13,7 @@ namespace contract_test {
 	namespace {
 		struct step {
 			const char* name;
-			bool (*run)(session& tested);
+			outcome (*run)(session& tested);
 			bool (*applies)(const session& tested);
 		};
 
@@ -109,12 +109,13 @@ namespace contract_test {
 					continue;
 				}
 				const int before = failures();
-				if (!next.run(tested) || failures() != before) {
+				const outcome result = next.run(tested);
+				if (result == outcome::failed || failures() != before) {
 					std::cout << "stopped at the step that failed: " << next.name << '\n';
 					(void)close_all(tested);
 					return 1;
 				}
-				std::cout << "PASS " << next.name << '\n';
+				std::cout << (result == outcome::passed ? "PASS " : "SKIP ") << next.name << '\n';
 			}
 			std::cout << "the plug-in keeps every part of the contract that this test checks\n";
 			return 0;

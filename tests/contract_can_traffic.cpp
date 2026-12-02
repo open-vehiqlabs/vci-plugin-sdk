@@ -47,14 +47,15 @@ namespace contract_test {
 							open_can(table, pair.partner_handle, partner_setup, receiver) == vehiqlabs_VCI_OK,
 						"the tested and the partner channel open"))
 				return;
-			std::uint32_t status = 0;
+			std::vector<vehiqlabs_vci_can_event> own;
 			for (const vehiqlabs_vci_can_frame& frame : frames)
-				expect(table.can_transmit(sender.handle, &frame, &status) == vehiqlabs_VCI_OK, "a valid frame is accepted");
+				expect(send_retrying(table, table.can_transmit, table.can_receive, sender, frame, own) == vehiqlabs_VCI_OK,
+					   "a valid frame is accepted, at once or after vehiqlabs_VCI_BUSY");
 			const std::vector<vehiqlabs_vci_can_event> received = collect(table, table.can_receive, receiver, frames.size(), is_frame);
 			expect(carries(received, is_frame, frames), "the partner receives every frame in the order it was sent");
 			expect(is_timed(received, receiver.info.time_source), "received events carry timestamps as the channel declares, in order");
 			if ((sender.info.flags & vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO) != 0) {
-				const std::vector<vehiqlabs_vci_can_event> own = collect(table, table.can_receive, sender, frames.size(), is_completion);
+				own = collect(table, table.can_receive, sender, frames.size(), is_completion, own);
 				expect(carries(own, is_completion, frames) && std::ranges::none_of(own,
 																				   [](const vehiqlabs_vci_can_event& event) {
 																					   return event.kind == vehiqlabs_VCI_EVENT_FAULT &&
@@ -64,7 +65,9 @@ namespace contract_test {
 				expect(is_timed(own, sender.info.time_source), "own events carry timestamps as the channel declares, in order");
 			}
 			const std::vector<vehiqlabs_vci_can_frame> answer{can_frame_of(0x7E8, 2, 0)};
-			expect(table.can_transmit(receiver.handle, answer.data(), &status) == vehiqlabs_VCI_OK, "the partner answers");
+			std::vector<vehiqlabs_vci_can_event> partner_own;
+			expect(send_retrying(table, table.can_transmit, table.can_receive, receiver, answer.front(), partner_own) == vehiqlabs_VCI_OK,
+				   "the partner answers");
 			expect(carries(collect(table, table.can_receive, sender, 1, is_frame), is_frame, answer), "frames go both ways");
 			expect(receiver.close() && sender.close(), "the channels close");
 		}
@@ -84,9 +87,10 @@ namespace contract_test {
 				return;
 			}
 			const std::vector<vehiqlabs_vci_can_frame> frame{can_frame_of(0x2A5, 2, 0)};
-			std::uint32_t status = 0;
-			expect(tested.table.can_transmit(line.handle, frame.data(), &status) == vehiqlabs_VCI_OK, "a one-shot frame is accepted");
-			const std::vector<vehiqlabs_vci_can_event> events = collect(tested.table, tested.table.can_receive, line, 1, is_completion);
+			std::vector<vehiqlabs_vci_can_event> events;
+			expect(send_retrying(tested.table, tested.table.can_transmit, tested.table.can_receive, line, frame.front(), events) == vehiqlabs_VCI_OK,
+				   "a one-shot frame is accepted");
+			events = collect(tested.table, tested.table.can_receive, line, 1, is_completion, events);
 			expect(carries(events, is_completion, frame) && !events.empty() &&
 					   std::ranges::any_of(events,
 										   [](const vehiqlabs_vci_can_event& event) {

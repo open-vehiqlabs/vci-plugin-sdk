@@ -67,7 +67,9 @@ static int32_t pattern_check(const struct vehiqlabs_vci_channel* channel, const 
 		is_valid = pattern->length == 0 && pattern->low_ns != 0 && pattern->high_ns == 0 && pattern->gap_ns == 0 && pattern->address == 0;
 	if (!is_valid || (is_auto_baud && pattern->kind != vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD))
 		return vehiqlabs_VCI_INVALID;
-	return is_auto_baud ? vehiqlabs_VCI_UNSUPPORTED : vehiqlabs_VCI_OK;
+	const int is_five_baud = pattern->kind == vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD;
+	return is_auto_baud || (is_five_baud && !example_has(channel->device, vehiqlabs_VCI_CAP_UART_FIVE_BAUD)) ? vehiqlabs_VCI_UNSUPPORTED
+																											 : vehiqlabs_VCI_OK;
 }
 
 static uint32_t own_events_of(const vehiqlabs_vci_uart_pattern* pattern)

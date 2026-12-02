@@ -1,7 +1,9 @@
 #include "samples.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <thread>
 #include <vector>
 
 namespace samples_test {
@@ -21,6 +23,12 @@ namespace samples_test {
 		expect(table.channel_wait(sender, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait with a queued event returns at once");
 		(void)receive_can(table, sender);
 		(void)receive_can(table, receiver);
+		std::thread waker{[&table, sender] {
+			std::this_thread::sleep_for(std::chrono::milliseconds{20});
+			table.channel_wake(sender);
+		}};
+		expect(table.channel_wait(sender, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait without end returns when another thread wakes it");
+		waker.join();
 		close(table, sender);
 		close(table, receiver);
 	}

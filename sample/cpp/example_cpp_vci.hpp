@@ -1,7 +1,7 @@
 #ifndef EXAMPLE_CPP_VCI_HPP
 #define EXAMPLE_CPP_VCI_HPP
 
-#include "../example_devices.h"
+#include "example_devices.h"
 
 #include <algorithm>
 #include <array>

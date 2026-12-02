@@ -141,11 +141,11 @@ namespace contract_test {
 
 		void check_type(const vehiqlabs_vci_module_type& type, std::uint64_t table_capabilities)
 		{
-			const std::string_view vendor{type.vendor};
+			const std::string_view vendor = text_of(type.vendor);
 			std::string lower{vendor};
 			std::ranges::transform(lower, lower.begin(), [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
 			expect(is_text(type.name, false) && is_text(type.vendor, false), "a module type has a name and a vendor as text");
-			expect(std::string_view{type.name}.starts_with(std::string{vendor} + "_") && lower != "vehiqlabs",
+			expect(text_of(type.name).starts_with(std::string{vendor} + "_") && lower != "vehiqlabs",
 				   "a module type is named <Vendor>_<Model> of its own vendor");
 			expect((type.capabilities & ~table_capabilities) == 0, "a module type declares only capabilities of the table");
 			check_capability_rules(type.capabilities);
@@ -184,13 +184,13 @@ namespace contract_test {
 			expect((capabilities & feature) == 0 || has(capabilities, needed), "every feature is declared with the bit it needs");
 	}
 
-	bool check_module_types(session& tested)
+	outcome check_module_types(session& tested)
 	{
 		const vehiqlabs_vci_table& table = tested.table;
 		std::uint32_t count = 0;
 		if (!expect(table.module_types(table.instance, nullptr, 0, &count) == vehiqlabs_VCI_OK && count >= 1,
 					"the module types are counted, at least one"))
-			return false;
+			return outcome::failed;
 		tested.types.assign(count + 1, vehiqlabs_vci_module_type{});
 		std::memset(tested.types.data(), unwritten, tested.types.size() * sizeof(vehiqlabs_vci_module_type));
 		std::uint32_t listed = 0;
@@ -200,15 +200,15 @@ namespace contract_test {
 				   "a short listing of module types reports the total and writes only what fits");
 		if (!expect(table.module_types(table.instance, tested.types.data(), count, &listed) == vehiqlabs_VCI_OK && listed == count,
 					"the module types are listed"))
-			return false;
+			return outcome::failed;
 		tested.types.resize(count);
 		for (std::uint32_t type = 0; type < count; ++type) {
 			check_type(tested.types[type], table.capabilities);
 			if (!check_routes(tested, type))
-				return false;
+				return outcome::failed;
 		}
 		std::vector<vehiqlabs_vci_route> unknown(1);
-		return expect(table.module_routes(table.instance, count, unknown.data(), 1, &listed) == vehiqlabs_VCI_INVALID,
-					  "an index beyond the module types is invalid");
+		return passed_if(expect(table.module_routes(table.instance, count, unknown.data(), 1, &listed) == vehiqlabs_VCI_INVALID,
+								"an index beyond the module types is invalid"));
 	}
 }

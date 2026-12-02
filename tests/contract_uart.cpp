@@ -130,7 +130,7 @@ namespace contract_test {
 		return result;
 	}
 
-	bool check_uart_setups(session& tested)
+	outcome check_uart_setups(session& tested)
 	{
 		for (const vehiqlabs_vci_route& route : routes_of(tested, tested.tester))
 			if (is_uart_bus(route.bus))
@@ -138,13 +138,15 @@ namespace contract_test {
 		const std::optional<peers> pair = peers_of(tested, is_uart_bus);
 		const std::optional<vehiqlabs_vci_uart_setup> setup =
 			pair ? runnable_uart_setup(tested.table, tested.tester.handle, pair->tester_route, pair->tester_route.highest_rate) : std::nullopt;
+		if (!pair)
+			return outcome::passed;
 		if (!setup)
-			return true;
+			return outcome::failed;
 		vehiqlabs_vci_channel* refused = nullptr;
 		vehiqlabs_vci_channel_info info{};
 		vehiqlabs_vci_uart_setup invalid = *setup;
 		invalid.flags = 1;
-		return expect(tested.table.uart_open(tested.tester.handle, &invalid, &refused, &info) == vehiqlabs_VCI_INVALID,
-					  "an invalid UART setup opens no channel");
+		return passed_if(expect(tested.table.uart_open(tested.tester.handle, &invalid, &refused, &info) == vehiqlabs_VCI_INVALID,
+								"an invalid UART setup opens no channel"));
 	}
 }

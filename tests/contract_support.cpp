@@ -7,6 +7,7 @@
 #include <iostream>
 #include <span>
 #include <string>
+#include <string_view>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -31,6 +32,11 @@ namespace contract_test {
 		return is_met;
 	}
 
+	outcome passed_if(bool is_met)
+	{
+		return is_met ? outcome::passed : outcome::failed;
+	}
+
 	void skip(const char* what)
 	{
 		std::cout << "SKIP " << what << '\n';
@@ -49,6 +55,12 @@ namespace contract_test {
 		const bool is_printable =
 			std::all_of(field.begin(), end, [](char character) { return character >= 0x20 && character <= 0x7E && character != '\''; });
 		return is_printable && std::all_of(end, field.end(), [](char character) { return character == '\0'; });
+	}
+
+	std::string_view text_of(std::span<const char, vehiqlabs_VCI_TEXT_SIZE> field)
+	{
+		const auto end = std::ranges::find(field, '\0');
+		return {field.data(), static_cast<std::size_t>(end - field.begin())};
 	}
 
 	bool is_zero(const void* bytes, std::size_t size)

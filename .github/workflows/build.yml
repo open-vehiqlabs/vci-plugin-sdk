@@ -32,14 +32,16 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
       - name: Run the tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -j 4
       - name: Build and test with the documented commands
         run: |
           cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/*.c -o example_vci.so -lpthread
-          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
+          c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude -Isample sample/cpp/*.cpp -o example_cpp_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
           c++ -std=c++23 -Wall -Wextra -Wpedantic -Wshadow -Werror -Iinclude tests/contract*.cpp -o contract -ldl -pthread
           ./contract ./example_vci.so --partner 2
           ./contract ./example_cpp_vci.so --partner 2
+      - name: Follow the quick start
+        run: sh tools/quickstart.sh
       - name: Check the exported entry
         run: |
           nm -D --defined-only build/example_vci.so | grep -w vehiqlabs_vci_entry
@@ -64,6 +66,8 @@ jobs:
         run: sh tools/tidy.sh
       - name: Require full coverage of the samples and the C++ wrapper
         run: sh tools/coverage.sh
+      - name: Check the contract test against variants of the C sample
+        run: sh tools/variants.sh
       - name: Run every test under AddressSanitizer and UndefinedBehaviorSanitizer with clang
         run: sh tools/sanitizers.sh clang
       - name: Run every test without exceptions and without RTTI, under the same sanitizers
@@ -95,7 +99,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
       - name: Run the tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -j 4
       - name: Check the exported entry
         run: |
           objdump -p build/example_vci.dll | grep -w vehiqlabs_vci_entry
@@ -113,7 +117,7 @@ jobs:
           cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build --config Release
       - name: Run the tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure -j 4
       - name: Check the exported entry
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -139,7 +143,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build
       - name: Run the tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -j 4
       - name: Check the exported entry
         run: |
           nm -gU build/example_vci.dylib | grep -w _vehiqlabs_vci_entry

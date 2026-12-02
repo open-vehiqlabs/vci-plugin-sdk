@@ -161,7 +161,7 @@ namespace contract_test {
 		return std::nullopt;
 	}
 
-	bool check_can_setups(session& tested)
+	outcome check_can_setups(session& tested)
 	{
 		const vehiqlabs_vci_table& table = tested.table;
 		vehiqlabs_vci_device* const device = tested.tester.handle;
@@ -171,8 +171,10 @@ namespace contract_test {
 		const std::optional<peers> pair = peers_of(tested, is_can_bus);
 		const std::optional<vehiqlabs_vci_can_setup> base =
 			pair ? runnable_can_setup(table, device, pair->tester_route, pair->tester_route.highest_rate) : std::nullopt;
+		if (!pair)
+			return outcome::passed;
 		if (!base)
-			return failures() == 0;
+			return outcome::failed;
 		const bool has_fd = has(type_of(tested).capabilities, vehiqlabs_VCI_CAP_CAN_FD);
 		for (const setup_change& tested_change : changes) {
 			vehiqlabs_vci_can_setup setup = *base;
@@ -197,6 +199,6 @@ namespace contract_test {
 			unsupported.nominal.bit_rate = base->nominal.bit_rate + 1;
 			expect(table.can_open(device, &unsupported, &refused, &info) == vehiqlabs_VCI_UNSUPPORTED, "an unsupported setup opens no channel");
 		}
-		return true;
+		return outcome::passed;
 	}
 }

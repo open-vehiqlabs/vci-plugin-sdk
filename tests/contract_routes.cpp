@@ -109,15 +109,21 @@ namespace contract_test {
 
 	void check_waits(const vehiqlabs_vci_table& table, const channel& waited)
 	{
+		constexpr std::uint64_t long_wait_ns = 5'000'000'000;
+		constexpr auto prompt = std::chrono::seconds{2};
 		expect(table.channel_wait(waited.handle, 0) == vehiqlabs_VCI_OK, "a wait without timeout returns");
 		expect(table.channel_wait(waited.handle, 1'000'000) == vehiqlabs_VCI_OK, "a wait without events returns by its timeout");
 		table.channel_wake(waited.handle);
-		expect(table.channel_wait(waited.handle, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait after a wake returns");
+		auto started = std::chrono::steady_clock::now();
+		expect(table.channel_wait(waited.handle, long_wait_ns) == vehiqlabs_VCI_OK && std::chrono::steady_clock::now() - started < prompt,
+			   "a wait after a wake returns at once");
 		std::thread waker{[&table, &waited] {
 			std::this_thread::sleep_for(std::chrono::milliseconds{20});
 			table.channel_wake(waited.handle);
 		}};
-		expect(table.channel_wait(waited.handle, vehiqlabs_VCI_WAIT_FOREVER) == vehiqlabs_VCI_OK, "a wait returns when another thread wakes the channel");
+		started = std::chrono::steady_clock::now();
+		expect(table.channel_wait(waited.handle, long_wait_ns) == vehiqlabs_VCI_OK && std::chrono::steady_clock::now() - started < prompt,
+			   "a wait returns when another thread wakes the channel");
 		waker.join();
 	}
 
@@ -148,7 +154,7 @@ namespace contract_test {
 		}
 	}
 
-	bool close_all(session& tested)
+	outcome close_all(session& tested)
 	{
 		bool is_closed = true;
 		if (tested.partner && tested.partner->handle != nullptr) {
@@ -163,6 +169,6 @@ namespace contract_test {
 			is_closed = expect(tested.table.close(tested.table.instance) == vehiqlabs_VCI_OK, "the instance closes") && is_closed;
 			tested.table = vehiqlabs_vci_table{};
 		}
-		return is_closed;
+		return passed_if(is_closed);
 	}
 }

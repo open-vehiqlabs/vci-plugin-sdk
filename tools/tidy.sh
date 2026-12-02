@@ -10,7 +10,12 @@ import json
 import sys
 
 commands = json.load(open(sys.argv[1]))
-kept = [command for command in commands if '-DREJECTED_' not in command['command']]
+kept = []
+files = set()
+for command in commands:
+    if '-DREJECTED_' not in command['command'] and command['file'] not in files:
+        files.add(command['file'])
+        kept.append(command)
 json.dump(kept, open(sys.argv[2], 'w'), indent=1)
 PYTHON
 failed=0

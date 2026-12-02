@@ -3,8 +3,6 @@
 #include <stddef.h>
 #include <string.h>
 
-#define EXAMPLE_OWN_EVENTS_PER_FRAME 2u
-
 static const uint32_t fd_lengths[] = {12, 16, 20, 24, 32, 48, 64};
 
 static int is_frame_length(uint32_t length, int is_fd)

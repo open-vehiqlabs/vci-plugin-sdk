@@ -9,6 +9,10 @@
 #define EXAMPLE_CAN_CONTROLLER 0u
 #define EXAMPLE_UART_CONTROLLER 1u
 #define EXAMPLE_CONTROLLER_COUNT 2u
+#define EXAMPLE_BASIC_CAPABILITIES (vehiqlabs_VCI_CAP_ROUTING | vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_FD | vehiqlabs_VCI_CAP_UART)
+#define EXAMPLE_FULL_CAPABILITIES                                                                                                                         \
+	(EXAMPLE_BASIC_CAPABILITIES | vehiqlabs_VCI_CAP_IDENTITY | vehiqlabs_VCI_CAP_CAN_RETIME | vehiqlabs_VCI_CAP_UART_FIVE_BAUD |                          \
+	 vehiqlabs_VCI_CAP_UART_RETIME)
 #define EXAMPLE_ROUTE_COUNT 3u
 
 typedef union example_event {

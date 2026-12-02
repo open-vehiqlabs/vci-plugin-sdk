@@ -97,6 +97,15 @@ namespace contract_test {
 		}
 	}
 
+	bool is_clean_event(const vehiqlabs_vci_can_event& event)
+	{
+		constexpr std::uint32_t frame_flags = vehiqlabs_VCI_CAN_FRAME_FLAG_EXTENDED | vehiqlabs_VCI_CAN_FRAME_FLAG_FD |
+											  vehiqlabs_VCI_CAN_FRAME_FLAG_BIT_RATE_SWITCH | vehiqlabs_VCI_CAN_FRAME_FLAG_ERROR_PASSIVE |
+											  vehiqlabs_VCI_CAN_FRAME_FLAG_WAKE_UP;
+		return (event.flags & ~vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP) == 0 && is_zero(event.reserved, sizeof event.reserved) && event.frame.reserved == 0 &&
+			   (event.frame.flags & ~frame_flags) == 0;
+	}
+
 	vehiqlabs_vci_can_frame can_frame_of(std::uint32_t identifier, std::uint32_t length, std::uint32_t flags)
 	{
 		vehiqlabs_vci_can_frame frame{};
@@ -117,18 +126,20 @@ namespace contract_test {
 		return result;
 	}
 
-	bool check_can(session& tested)
+	outcome check_can(session& tested)
 	{
 		const std::optional<peers> pair = peers_of(tested, is_can_bus);
-		if (!pair)
-			return true;
+		if (!pair) {
+			skip("every CAN route of the tested device is on the partner controller");
+			return outcome::skipped;
+		}
 		const vehiqlabs_vci_table& table = tested.table;
 		const rates chosen = shared_rate(tested, *pair);
 		if (!expect(chosen.tester && chosen.partner, "the tested and partner routes run a rate both declare"))
-			return false;
+			return outcome::failed;
 		channel sender;
 		if (!expect(open_can(table, tested.tester.handle, *chosen.tester, sender) == vehiqlabs_VCI_OK, "a CAN channel opens"))
-			return false;
+			return outcome::failed;
 		check_channel_info(sender.info, vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO);
 		channel again;
 		expect(open_can(table, tested.tester.handle, *chosen.tester, again) == vehiqlabs_VCI_CONFLICT, "a second channel on the same route conflicts");
@@ -136,9 +147,9 @@ namespace contract_test {
 		check_frames(table, sender, pair->tester_route.bus);
 		check_waits(table, sender);
 		if (!expect(sender.close(), "a CAN channel closes"))
-			return false;
+			return outcome::failed;
 		check_can_traffic(tested, *pair, *chosen.tester, *chosen.partner);
 		check_listen_only(tested, *chosen.tester);
-		return true;
+		return outcome::passed;
 	}
 }

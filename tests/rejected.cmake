@@ -5,7 +5,7 @@ function(vehiqlabs_vci_rejected case message)
 	vehiqlabs_vci_target(vehiqlabs_vci_rejected_${name})
 	target_compile_definitions(vehiqlabs_vci_rejected_${name} PRIVATE ${ARGN})
 	add_test(NAME vehiqlabs_vci_rejected_${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target vehiqlabs_vci_rejected_${name} --config $<CONFIG>)
-	set_tests_properties(vehiqlabs_vci_rejected_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${pattern}")
+	set_tests_properties(vehiqlabs_vci_rejected_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${pattern}" RESOURCE_LOCK vehiqlabs_vci_build_tree)
 endfunction()
 
 vehiqlabs_vci_rejected(NO_CAPABILITIES "the instance class needs: static constexpr std::uint64_t capabilities" REJECTED_NO_CAPABILITIES)

@@ -3,10 +3,6 @@
 #include <stddef.h>
 #include <string.h>
 
-#define EXAMPLE_BASIC_CAPABILITIES                                                                                                                        \
-	(vehiqlabs_VCI_CAP_ROUTING | vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_FD | vehiqlabs_VCI_CAP_UART | vehiqlabs_VCI_CAP_UART_FIVE_BAUD)
-#define EXAMPLE_FULL_CAPABILITIES (EXAMPLE_BASIC_CAPABILITIES | vehiqlabs_VCI_CAP_IDENTITY | vehiqlabs_VCI_CAP_CAN_RETIME | vehiqlabs_VCI_CAP_UART_RETIME)
-
 typedef char example_text[vehiqlabs_VCI_TEXT_SIZE];
 
 typedef struct example_module_type {

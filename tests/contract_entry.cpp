@@ -63,12 +63,12 @@ namespace contract_test {
 		}
 	}
 
-	bool check_entry(session& tested)
+	outcome check_entry(session& tested)
 	{
 		check_refusals(tested);
 		check_short_table(tested);
 		if (!expect(enter(tested, tested.table) == vehiqlabs_VCI_OK, "the entry opens an instance"))
-			return false;
+			return outcome::failed;
 		vehiqlabs_vci_table second{};
 		const int32_t again = enter(tested, second);
 		expect(again == vehiqlabs_VCI_OK || (again == vehiqlabs_VCI_IN_USE && is_untouched(second)),
@@ -77,10 +77,10 @@ namespace contract_test {
 			expect(second.close(second.instance) == vehiqlabs_VCI_OK, "the second instance closes");
 		expect(tested.table.close(tested.table.instance) == vehiqlabs_VCI_OK, "the instance closes");
 		tested.table = vehiqlabs_vci_table{};
-		return expect(enter(tested, tested.table) == vehiqlabs_VCI_OK, "a new instance opens after close");
+		return passed_if(expect(enter(tested, tested.table) == vehiqlabs_VCI_OK, "a new instance opens after close"));
 	}
 
-	bool check_table(session& tested)
+	outcome check_table(session& tested)
 	{
 		const vehiqlabs_vci_table& table = tested.table;
 		const std::uint64_t capabilities = table.capabilities;
@@ -139,6 +139,6 @@ namespace contract_test {
 				skip("a declared group has another revision than this test, so its checks do not run");
 		}
 		report_unchecked(tested);
-		return true;
+		return outcome::passed;
 	}
 }

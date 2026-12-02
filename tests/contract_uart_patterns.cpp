@@ -66,13 +66,17 @@ namespace contract_test {
 				change.apply(*changed);
 				expect(table.uart_send(line.handle, changed.get(), &status) == change.expected, change.what);
 			}
-			expect(table.uart_send(line.handle, pattern.get(), &status) == vehiqlabs_VCI_OK, "a byte pattern is accepted");
-			const std::vector<vehiqlabs_vci_uart_event> own = collect(table, table.uart_receive, line, 1, is_end);
+			std::vector<vehiqlabs_vci_uart_event> own;
+			expect(send_retrying(table, table.uart_send, table.uart_receive, line, *pattern, own) == vehiqlabs_VCI_OK,
+				   "a byte pattern is accepted, at once or after vehiqlabs_VCI_BUSY");
+			own = collect(table, table.uart_receive, line, 1, is_end, own);
 			const bool has_echoes = (line.info.flags & vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO) != 0;
+			const bool is_done = !own.empty() && own.back().kind == vehiqlabs_VCI_UART_EVENT_DONE;
 			expect(!own.empty() && own.front().kind == vehiqlabs_VCI_UART_EVENT_START && own.front().value == vehiqlabs_VCI_UART_PATTERN_BYTES &&
-					   own.back().kind == vehiqlabs_VCI_UART_EVENT_DONE && own.back().value == vehiqlabs_VCI_UART_PATTERN_BYTES,
-				   "a pattern starts and ends with its kind");
-			expect(!has_echoes || values_of(own, vehiqlabs_VCI_EVENT_ECHO) == std::vector<std::uint32_t>{0x81, 0x11}, "each character sent echoes");
+					   is_end(own.back()) && own.back().value == vehiqlabs_VCI_UART_PATTERN_BYTES,
+				   "a pattern starts with its kind and ends, done or given up, with its kind");
+			expect(!has_echoes || !is_done || values_of(own, vehiqlabs_VCI_EVENT_ECHO) == std::vector<std::uint32_t>{0x81, 0x11},
+				   "each character of a pattern that is done echoes");
 			expect(is_timed(own, line.info.time_source), "own events carry timestamps as the channel declares, in order");
 		}
 
@@ -104,26 +108,29 @@ namespace contract_test {
 							open_uart(table, pair.partner_handle, partner_setup, receiver) == vehiqlabs_VCI_OK,
 						"the tested and the partner UART channel open"))
 				return;
-			std::uint32_t status = 0;
+			std::vector<vehiqlabs_vci_uart_event> own;
 			const auto bytes = pattern_of(vehiqlabs_VCI_UART_PATTERN_BYTES, {0x81, 0x11});
-			expect(table.uart_send(sender.handle, bytes.get(), &status) == vehiqlabs_VCI_OK, "a byte pattern is accepted");
+			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *bytes, own) == vehiqlabs_VCI_OK, "a byte pattern is accepted");
 			const std::vector<vehiqlabs_vci_uart_event> received = collect(table, table.uart_receive, receiver, 2, is_byte);
 			expect(values_of(received, vehiqlabs_VCI_UART_EVENT_BYTE) == std::vector<std::uint32_t>{0x81, 0x11}, "the partner receives the characters");
 			expect(is_timed(received, receiver.info.time_source), "received characters carry timestamps as the channel declares, in order");
-			(void)collect(table, table.uart_receive, sender, 1, is_end);
+			own = collect(table, table.uart_receive, sender, 1, is_end, own);
+			own.clear();
 			const auto wake_up = pattern_of(vehiqlabs_VCI_UART_PATTERN_WAKE_UP, {0x81});
 			wake_up->low_ns = 25'000'000;
 			wake_up->high_ns = 25'000'000;
-			expect(table.uart_send(sender.handle, wake_up.get(), &status) == vehiqlabs_VCI_OK, "a wake-up pattern is accepted");
+			expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *wake_up, own) == vehiqlabs_VCI_OK, "a wake-up pattern is accepted");
 			const std::vector<vehiqlabs_vci_uart_event> woken = collect(table, table.uart_receive, receiver, 1, is_byte);
 			expect(woken.size() >= 2 && woken.front().kind == vehiqlabs_VCI_EVENT_BREAK &&
 					   values_of(woken, vehiqlabs_VCI_UART_EVENT_BYTE) == std::vector<std::uint32_t>{0x81},
 				   "the partner sees the low pulse of a wake-up as a break and then the character");
-			(void)collect(table, table.uart_receive, sender, 1, is_end);
+			own = collect(table, table.uart_receive, sender, 1, is_end, own);
+			own.clear();
 			if (has(type_of(tested).capabilities, vehiqlabs_VCI_CAP_UART_FIVE_BAUD)) {
 				auto address = pattern_of(vehiqlabs_VCI_UART_PATTERN_FIVE_BAUD, {});
 				address->address = 0x33;
-				expect(table.uart_send(sender.handle, address.get(), &status) == vehiqlabs_VCI_OK, "a 5 baud address is accepted");
+				expect(send_retrying(table, table.uart_send, table.uart_receive, sender, *address, own) == vehiqlabs_VCI_OK,
+					   "a 5 baud address is accepted");
 				const std::vector<vehiqlabs_vci_uart_event> addressed = collect(table, table.uart_receive, receiver, 1, is_byte);
 				expect(addressed.size() == 1 && addressed[0].value == 0x33 && (addressed[0].flags & vehiqlabs_VCI_UART_EVENT_FLAG_FIVE_BAUD) != 0,
 					   "the partner receives a 5 baud address marked as such");
@@ -152,17 +159,24 @@ namespace contract_test {
 		}
 	}
 
-	bool check_uart(session& tested)
+	bool is_clean_event(const vehiqlabs_vci_uart_event& event)
+	{
+		return (event.flags & ~(vehiqlabs_VCI_EVENT_FLAG_TIMESTAMP | vehiqlabs_VCI_UART_EVENT_FLAG_FIVE_BAUD)) == 0 && event.reserved == 0;
+	}
+
+	outcome check_uart(session& tested)
 	{
 		const std::optional<peers> pair = peers_of(tested, is_uart_bus);
-		if (!pair)
-			return true;
+		if (!pair) {
+			skip("every UART route of the tested device is on the partner controller");
+			return outcome::skipped;
+		}
 		const vehiqlabs_vci_table& table = tested.table;
 		const vehiqlabs_vci_route& route = pair->tester_route;
 		const std::optional<vehiqlabs_vci_uart_setup> setup = runnable_uart_setup(table, tested.tester.handle, route, route.highest_rate);
 		channel line;
 		if (!setup || !expect(open_uart(table, tested.tester.handle, *setup, line) == vehiqlabs_VCI_OK, "a UART channel opens"))
-			return false;
+			return outcome::failed;
 		check_channel_info(line.info, vehiqlabs_VCI_CHANNEL_INFO_FLAG_ECHO);
 		channel again;
 		expect(open_uart(table, tested.tester.handle, *setup, again) == vehiqlabs_VCI_CONFLICT, "a second channel on the same UART route conflicts");
@@ -172,13 +186,13 @@ namespace contract_test {
 		check_waits(table, line);
 		check_retime(tested, route, line);
 		if (!expect(line.close(), "a UART channel closes"))
-			return false;
+			return outcome::failed;
 		const std::optional<vehiqlabs_vci_uart_setup> partner_setup =
 			pair->partner_route ? runnable_uart_setup(table, pair->partner_handle, *pair->partner_route, setup->baud_rate) : std::nullopt;
 		if (partner_setup)
 			exchange(tested, *pair, *setup, *partner_setup);
 		else
 			skip("no partner is named, or it has no UART route like the tested one: no characters are exchanged");
-		return true;
+		return outcome::passed;
 	}
 }
