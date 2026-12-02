@@ -23,4 +23,12 @@ cp sample/example_devices.h sample/cpp/can_checks.hpp sample/cpp/event_queue.hpp
 rename_sample
 c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude yours/*.cpp -o yours_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 ./contract ./yours_vci.so
-rm -rf yours yours_vci.so contract
+rm -rf yours yours_vci.so
+
+mkdir yours
+cp sample/example_devices.h sample/rust/Cargo.toml sample/rust/build.rs sample/rust/example_rust_vci.rs sample/rust/channel.rs sample/rust/can.rs yours/
+sed -i 's|path = "../../rust/vehiqlabs-vci"|path = "../rust/vehiqlabs-vci"|' yours/Cargo.toml
+rename_sample
+cargo build --release --manifest-path yours/Cargo.toml
+./contract yours/target/release/libyours_rust_vci.so
+rm -rf yours contract

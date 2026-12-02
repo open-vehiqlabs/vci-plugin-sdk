@@ -10,14 +10,17 @@ Copy the files of one sample into one folder of your own, here `yours/`, and kee
 | --- | --- |
 | C11 | `sample/example_devices.h`, `sample/example_vci.h`, `sample/example_vci.c`, `sample/channel.c`, `sample/lock.c`, `sample/can.c`, `sample/uart.c` and `sample/exports.def` |
 | C++23 | `sample/example_devices.h`, `sample/cpp/can_checks.hpp`, `sample/cpp/event_queue.hpp`, `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` |
+| Rust | `sample/example_devices.h`, `sample/rust/Cargo.toml`, `sample/rust/build.rs`, `sample/rust/example_rust_vci.rs`, `sample/rust/channel.rs` and `sample/rust/can.rs` |
+
+For Rust, also set the path of `vehiqlabs-vci` in `yours/Cargo.toml` to the crate in `rust/vehiqlabs-vci`, seen from `yours/`: `path = "../rust/vehiqlabs-vci"`.
 
 `example_devices.h` holds the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace them with the facts of your hardware; nothing else needs the file, and the contract test of step 5 learns those facts from your plug-in. To drop a bus from the C sample, remove its file (`can.c` or `uart.c`), its call of `example_fill_can` or `example_fill_uart`, its routes and its capability bits. [Modelling common devices](abi.md#modelling-common-devices) shows the routes of a CAN adapter with one or two ports and of a K-line.
 
-The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking (the C++ sample keeps its queue in `event_queue.hpp` and the CAN checks that need none of its facts in `can_checks.hpp`), and `can.c` or `can.cpp` checks setups and frames and moves them.
+The files have the same roles in every language: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking (the C++ sample keeps its queue in `event_queue.hpp` and the CAN checks that need none of its facts in `can_checks.hpp`), and `can.c` or `can.cpp` checks setups and frames and moves them. The Rust sample has the same roles in `example_rust_vci.rs`, `channel.rs` and `can.rs`, and its `build.rs` turns `example_devices.h` into Rust constants of the same names.
 
 ## 2. Rename
 
-Replace the prefix `example_` and `EXAMPLE_` with one of your own in every name, the entry `example_vci_entry` or `example_cpp_vci_entry` included, and the vendor `Example` with your company's name. Names that start with `vehiqlabs_` belong to the interface and stay. A module type is named `<Vendor>_<Model>`.
+Replace the prefix `example_` and `EXAMPLE_` with one of your own in every name, the entry `example_vci_entry`, `example_cpp_vci_entry` or `example_rust_vci_entry` and the Rust crate `example_rust_vci` included, and the vendor `Example` with your company's name. Names that start with `vehiqlabs_` belong to the interface and stay. A module type is named `<Vendor>_<Model>`.
 
 ## 3. Replace the simulation
 
@@ -44,7 +47,7 @@ cc -std=c11 -O2 -fPIC -shared -fvisibility=hidden -Iinclude yours/*.c -o yours_v
 c++ -std=c++23 -O2 -fPIC -shared -fvisibility=hidden -Iinclude yours/*.cpp -o yours_vci.so -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -lpthread
 ```
 
-On macOS use the same commands with `.dylib`. On Windows with MinGW-w64 add `-static`; with MSVC compile with `/std:c11` or `/std:c++latest` and link the runtime statically with `/MT`. `vehiqlabs_VCI_ENTRY` already exports the entry under its plain name; only a plug-in for 32-bit x86 Windows also needs your copy of `exports.def` ([entry and loading](abi.md#entry-and-loading)). A plug-in exports one symbol, `vehiqlabs_vci_entry`, and depends on no library outside the operating system.
+For Rust, `cargo build --release --manifest-path yours/Cargo.toml` builds `yours/target/release/libyours_rust_vci.so`. On macOS use the same commands with `.dylib`. On Windows with MinGW-w64 add `-static`; with MSVC compile with `/std:c11` or `/std:c++latest` and link the runtime statically with `/MT`, or for Rust with `-C target-feature=+crt-static`, which `.cargo/config.toml` of this repository sets ([the Rust layer](rust.md#building)). `vehiqlabs_VCI_ENTRY` already exports the entry under its plain name; only a plug-in for 32-bit x86 Windows also needs your copy of `exports.def` ([entry and loading](abi.md#entry-and-loading)). A plug-in exports one symbol, `vehiqlabs_vci_entry`, and depends on no library outside the operating system.
 
 ## 5. Check
 
@@ -53,9 +56,10 @@ The contract test in `tests/contract.cpp` and the `tests/contract_*.cpp` beside 
 ```
 c++ -std=c++23 -Iinclude tests/contract*.cpp -o contract -ldl -pthread
 ./contract ./yours_vci.so
+./contract yours/target/release/libyours_rust_vci.so
 ```
 
-With MSVC: `cl /std:c++latest /EHsc /Iinclude tests\contract*.cpp /Fecontract.exe`. Its options:
+The second line runs it against the Rust plug-in. With MSVC: `cl /std:c++latest /EHsc /Iinclude tests\contract*.cpp /Fecontract.exe`. Its options:
 
 | Option | Meaning |
 | --- | --- |

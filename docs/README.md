@@ -1,6 +1,6 @@
 # vehiqlabs VCI plug-in SDK
 
-This SDK lets the maker of a vehicle communication interface (VCI) write a driver, called a plug-in, that connects that hardware to vehiqlabs software. A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. Everything else is reached through a table of function pointers. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function; for C++23 the SDK has a header-only wrapper.
+This SDK lets the maker of a vehicle communication interface (VCI) write a driver, called a plug-in, that connects that hardware to vehiqlabs software. A plug-in is a compiled library (a DLL on Windows, a shared object on Linux and Android, a dynamic library on macOS, a static library on iOS) that exports one C function. Everything else is reached through a table of function pointers. The interface is plain C (C11), so a plug-in can be written in any language that can export a C function; for C++23 the SDK has a header-only wrapper, and for Rust a crate.
 
 A plug-in drives hardware only: it opens devices, sets up the physical layer of a bus, moves frames, characters and datagrams with hardware timestamps, executes timed line patterns, switches pins and reports facts such as battery voltage. It knows nothing about the diagnostic protocols that run above it.
 
@@ -12,6 +12,7 @@ The files of the SDK and their licences are listed in [the README of the reposit
 - [The interface](abi.md): loading, versions, names, the table, records, ownership, threading, results, timestamps and pin routing.
 - [Bus groups](groups.md): the contract of each group of buses.
 - [The C++ wrapper](cpp.md): how a plug-in is written in C++23 with `vehiqlabs_vci.hpp`.
+- [The Rust layer](rust.md): how a plug-in is written in Rust with the crate `vehiqlabs-vci`.
 - [Plug-in signatures](signature.md): how a released plug-in is signed.
 - [The conformance kit](check.md): how to run `vehiqlabs-vci-check` and what each check means.
 
@@ -21,7 +22,7 @@ The conformance kit is free of charge for registered developers. A VCI maker reg
 
 ## The samples
 
-Two sample plug-ins simulate the same two devices, wired to each other: `example_vci` in C11 in `sample/` and `example_cpp_vci` in C++23 on the wrapper in `sample/cpp/`. The facts they share, the names, pins, rates, queue size, timing and release of the simulated devices, are stated once in `sample/example_devices.h`. Both have the same files with the same roles: a header, the module types, routes, devices and entry (`example_vci.c`, `example_cpp_vci.cpp`), the event queue with waiting and waking (`channel.c`, `channel.cpp`) and CAN (`can.c`, `can.cpp`); the C sample also has the K-line (`uart.c`) and its lock (`lock.c`), and the C++ sample keeps its event queue in `event_queue.hpp` and the CAN checks that need none of its facts in `can_checks.hpp`, both of which the two-port test plug-in uses too.
+Three sample plug-ins simulate the same two devices, wired to each other: `example_vci` in C11 in `sample/`, `example_cpp_vci` in C++23 on the wrapper in `sample/cpp/` and `example_rust_vci` in Rust on the crate in `sample/rust/`. The facts they share, the names, pins, rates, queue size, timing and release of the simulated devices, are stated once in `sample/example_devices.h`; the Rust sample turns them into constants of the same names in its `build.rs`. They have the same files with the same roles: a header, the module types, routes, devices and entry (`example_vci.c`, `example_cpp_vci.cpp`, `example_rust_vci.rs`, which in Rust is the header too), the event queue with waiting and waking (`channel.c`, `channel.cpp`, `channel.rs`) and CAN (`can.c`, `can.cpp`, `can.rs`); the C sample also has the K-line (`uart.c`) and its lock (`lock.c`), and the C++ sample keeps its event queue in `event_queue.hpp` and the CAN checks that need none of its facts in `can_checks.hpp`, both of which the two-port test plug-in uses too.
 
 The first device is of a full module type and the second of a basic one, which lacks some capabilities, so its functions for them answer `vehiqlabs_VCI_UNSUPPORTED`:
 
@@ -29,13 +30,14 @@ The first device is of a full module type and the second of a basic one, which l
 | --- | --- | --- | --- | --- |
 | `example_vci` | `Example_Loopback` | `vehiqlabs_VCI_CAP_IDENTITY`, `vehiqlabs_VCI_CAP_CAN_RETIME`, `vehiqlabs_VCI_CAP_UART_FIVE_BAUD`, `vehiqlabs_VCI_CAP_UART_RETIME` | CAN with CAN FD on two routes of one controller, the K-line | an identity, `vehiqlabs_VCI_CAP_ROUTING` |
 | `example_cpp_vci` | `Example_Can` | `vehiqlabs_VCI_CAP_CAN_RETIME` | classic CAN on one route | `capabilities()` of the wrapper, a lost device |
+| `example_rust_vci` | `Example_Can` | `vehiqlabs_VCI_CAP_CAN_RETIME` | classic CAN on one route | `capabilities()` of the crate, a lost device, no `unsafe` code |
 
-Both allow one instance at a time and answer a second entry with `vehiqlabs_VCI_IN_USE`. The configuration text of `example_cpp_vci` may be `unplug-after=<n>`: after n frames on the bus both devices are gone, as if their cable was pulled, and their channels report `vehiqlabs_VCI_FAULT_LOST`.
+All allow one instance at a time and answer a second entry with `vehiqlabs_VCI_IN_USE`. The configuration text of `example_cpp_vci` and `example_rust_vci` may be `unplug-after=<n>`: after n frames on the bus both devices are gone, as if their cable was pulled, and their channels report `vehiqlabs_VCI_FAULT_LOST`.
 
-Two host tests load a plug-in through its entry as the host does, and CTest runs both against both samples:
+Two host tests load a plug-in through its entry as the host does, and CTest runs both against every sample:
 
 - The contract test, `tests/contract.cpp` with the `tests/contract_*.cpp` beside it, checks only what [the interface](abi.md) and [the bus groups](groups.md) promise. It learns the module types, routes, devices, capabilities and rates from the plug-in itself, so it runs against any plug-in, and it stops at the first step that fails. [The quick start](quickstart.md#5-check) shows how to run it against a plug-in of your own.
-- The sample test, `tests/samples.cpp` with the `tests/samples_*.cpp` beside it, checks what the samples chose where the contract leaves the choice to the plug-in, from the facts in `sample/example_devices.h`: their names, keys, pins and rates, which valid setups run, that a frame nobody acknowledges first gives a bus fault and then comes back as given up, that a listen-only partner hears that bus fault, that a sender answers `vehiqlabs_VCI_BUSY` while its queue lacks room for the two events a frame can add, that a partner whose queue is full gets a bus fault with `driver_status` 1 after it, that one instance runs at a time, and the unplug option of the C++ sample. A plug-in of your own need not do any of this.
+- The sample test, `tests/samples.cpp` with the `tests/samples_*.cpp` beside it, checks what the samples chose where the contract leaves the choice to the plug-in, from the facts in `sample/example_devices.h`: their names, keys, pins and rates, which valid setups run, that a frame nobody acknowledges first gives a bus fault and then comes back as given up, that a listen-only partner hears that bus fault, that a sender answers `vehiqlabs_VCI_BUSY` while its queue lacks room for the two events a frame can add, that a partner whose queue is full gets a bus fault with `driver_status` 1 after it, that one instance runs at a time, and the unplug option of the C++ and Rust samples. A plug-in of your own need not do any of this.
 
 ## Building the sample
 
