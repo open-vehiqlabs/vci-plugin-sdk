@@ -2,6 +2,13 @@
 
 Every change to the SDK is listed here; versions and compatibility are in the README.
 
+## 0.4.3 - 2026-12-02
+
+Corrects the licence statement of the documentation and the iOS check of the CI; ABI 0.1, unchanged, and no change to the headers, the wrapper, the crate or the samples.
+
+- `docs/LICENSE` now names the C++ wrapper and the Rust crate among the parts licensed under the Apache License 2.0, as their own licence files already state.
+- The CI step that builds the Rust sample as a static library for iOS reads the symbols of the library even when `nm` reports a member that is no object file, and says so when the library was not built.
+
 ## 0.4.2 - 2026-12-02
 
 Runs the macOS jobs of the CI on the Intel runner macos-15-intel, since the hosted macOS arm64 runners took no job; ABI 0.1, unchanged, and no change to the headers, the wrapper, the crate or the samples.

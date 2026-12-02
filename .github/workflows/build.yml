@@ -218,7 +218,9 @@ jobs:
         run: |
           rustup target add aarch64-apple-ios
           cargo rustc --locked --release --features static --crate-type staticlib --target aarch64-apple-ios --manifest-path sample/rust/Cargo.toml
-          symbols=$(nm -gU sample/rust/target/aarch64-apple-ios/release/libexample_rust_vci.a 2>/dev/null | awk '{print $3}')
+          library=sample/rust/target/aarch64-apple-ios/release/libexample_rust_vci.a
+          test -f "$library" || { echo "the static library $library was not built"; exit 1; }
+          symbols=$( (nm -gU "$library" 2>/dev/null || true) | awk '{print $3}')
           echo "$symbols" | grep -qx _example_rust_vci_entry || { echo "the static library has no _example_rust_vci_entry"; exit 1; }
           ! echo "$symbols" | grep -qx _vehiqlabs_vci_entry || { echo "the static library defines _vehiqlabs_vci_entry"; exit 1; }
       - name: Build the Rust sample for Android
