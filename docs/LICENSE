@@ -2,4 +2,4 @@
 
 The documentation of the vehiqlabs VCI plug-in SDK is published so that anyone can read it. It is not open source, and no licence to copy, modify or pass it on is granted.
 
-The other parts of the SDK have licences of their own. The interface headers and the sample plug-in are licensed under the Apache License 2.0, as stated in the LICENSE and NOTICE files that come with them. The conformance kit vehiqlabs-vci-check is licensed only under the vehiqlabs developer agreement for VCI makers, which a registered developer accepts, free of charge, before receiving the kit through a private repository in the open-vehiqlabs GitHub organisation.
+The other parts of the SDK have licences of their own. The interface headers and the sample plug-ins are licensed under the Apache License 2.0, as stated in the LICENSE and NOTICE files that come with them. The conformance kit vehiqlabs-vci-check is licensed only under the vehiqlabs developer agreement for VCI makers, which a registered developer accepts, free of charge, before receiving the kit through a private repository in the open-vehiqlabs GitHub organisation.

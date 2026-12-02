@@ -88,7 +88,7 @@ A member has the name of the function of the table it serves, without the prefix
 
 `capabilities` of the instance class is the `capabilities` field of the table. A bit with functions ([capabilities](abi.md#capabilities)) is declared exactly when the classes have the members of those functions, and anything else does not compile: a declared bit whose member is missing, a member whose bit is not declared, a feature without its group, and a class that lacks a member every plug-in has. Each of these errors says in plain words what is missing and which member to add or bit to declare, such as `vehiqlabs_VCI_CAP_RESET is declared, so the device class needs: result reset()`; `tests/rejected.cmake` lists every message with the plug-in that triggers it. `vehiqlabs_VCI_CAP_FLUSH` concerns every channel: when it is declared, the channel class of each declared group has `flush()`, and with `vehiqlabs_VCI_CAP_ETHERNET` the IP socket class has it too. Only the functions of declared bits are in the table.
 
-A device class may have `std::uint64_t capabilities() const`, the capabilities of the device's module type. For a function whose bit that device lacks, the header answers `vehiqlabs_VCI_UNSUPPORTED` without calling the class, on the device and on its channels and sockets. Without the member, a device has every declared bit.
+A device class may have `std::uint64_t capabilities() const`, the capabilities of the device's module type. For a function whose bit that device lacks, the header answers `vehiqlabs_VCI_UNSUPPORTED` without calling the class and without judging the arguments, as [results](abi.md#results) asks, on the device and on its channels and sockets. Without the member, a device has every declared bit.
 
 ## Handles, threads and failures
 

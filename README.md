@@ -47,7 +47,7 @@ Without CMake, one compiler command is enough; see [Building the sample](docs/RE
 
 ## Licence
 
-The interface headers, the sample plug-in and the build files are licensed under the [Apache License 2.0](LICENSE). The documentation in `docs/` is published for reference and is not open source; its terms are in [`docs/LICENSE`](docs/LICENSE).
+The interface headers, the sample plug-ins and the build files are licensed under the [Apache License 2.0](LICENSE). The documentation in `docs/` is published for reference and is not open source; its terms are in [`docs/LICENSE`](docs/LICENSE).
 
 Names of standards and of other companies' products, such as SAE J2534, appear only to say what the SDK works with. vehiqlabs is not affiliated with or endorsed by ISO, SAE or any other body named here.
 

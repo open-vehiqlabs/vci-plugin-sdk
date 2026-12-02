@@ -9,11 +9,11 @@ Copy the files of one sample into one folder of your own, here `yours/`, and kee
 | You write | Copy into `yours/` |
 | --- | --- |
 | C11 | `sample/example_devices.h`, `sample/example_vci.h`, `sample/example_vci.c`, `sample/channel.c`, `sample/lock.c`, `sample/can.c`, `sample/uart.c` and `sample/exports.def` |
-| C++23 | `sample/example_devices.h`, `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` |
+| C++23 | `sample/example_devices.h`, `sample/cpp/event_queue.hpp`, `sample/cpp/example_cpp_vci.hpp`, `sample/cpp/example_cpp_vci.cpp`, `sample/cpp/channel.cpp`, `sample/cpp/can.cpp` and `sample/exports.def` |
 
 `example_devices.h` holds the facts of the simulated devices: names, pins, rates and the size of the event queue. Replace them with the facts of your hardware; nothing else needs the file, and the contract test of step 5 learns those facts from your plug-in. To drop a bus from the C sample, remove its file (`can.c` or `uart.c`), its call of `example_fill_can` or `example_fill_uart`, its routes and its capability bits. [Modelling common devices](abi.md#modelling-common-devices) shows the routes of a CAN adapter with one or two ports and of a K-line.
 
-The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking, and `can.c` or `can.cpp` checks setups and frames and moves them.
+The files have the same roles in both languages: the header declares what the files share, `example_vci.c` or `example_cpp_vci.cpp` lists the module types, routes and devices and holds the entry, `channel.c` or `channel.cpp` holds the event queue, waiting and waking (the C++ sample keeps its queue in `event_queue.hpp`), and `can.c` or `can.cpp` checks setups and frames and moves them.
 
 ## 2. Rename
 
@@ -65,6 +65,6 @@ With MSVC: `cl /std:c++latest /EHsc /Iinclude tests\contract*.cpp /Fecontract.ex
 | `--acknowledged` | another node on the bus acknowledges every frame, so no frame is given up |
 | `--config <text>` | the configuration text passed to the plug-in |
 
-Without a partner it checks everything but the frames and characters that travel between two channels; name a partner when your bench wires one. It prints `PASS` or `SKIP` for each step and `FAIL` for each broken rule, stops at the first step that fails and exits with 0 when every step passed, 1 when one failed and 2 when the plug-in does not load or an option is wrong. The samples' own choices, which `tests/samples*.cpp` checks, are not rules for your plug-in ([the samples](README.md#the-samples)).
+Without a partner it checks everything but the frames and characters that travel between two channels; name a partner when your bench wires one. It waits for an event at most the delivery latency the channel declares plus the time the frames or characters take on the bus, at least 1 s and at most 10 s, and retries a send that answers `vehiqlabs_VCI_BUSY` for as long, reading the events of the sender in between. It prints `PASS` or `SKIP` for each step and `FAIL` for each broken rule, stops at the first step that fails and exits with 0 when every step passed, 1 when one failed and 2 when the plug-in does not load or an option is wrong. The samples' own choices, which `tests/samples*.cpp` checks, are not rules for your plug-in ([the samples](README.md#the-samples)).
 
 Then, as a registered developer, run [the conformance kit](check.md), which checks the rest of the contract, on a bench, and send the plug-in for [signing](signature.md).

@@ -21,7 +21,7 @@ The conformance kit is free of charge for registered developers. A VCI maker reg
 
 ## The samples
 
-Two sample plug-ins simulate the same two devices, wired to each other: `example_vci` in C11 in `sample/` and `example_cpp_vci` in C++23 on the wrapper in `sample/cpp/`. The facts they share, the names, pins, rates, queue size, timing and release of the simulated devices, are stated once in `sample/example_devices.h`. Both have the same files with the same roles: a header, the module types, routes, devices and entry (`example_vci.c`, `example_cpp_vci.cpp`), the event queue with waiting and waking (`channel.c`, `channel.cpp`) and CAN (`can.c`, `can.cpp`); the C sample also has the K-line (`uart.c`) and its lock (`lock.c`).
+Two sample plug-ins simulate the same two devices, wired to each other: `example_vci` in C11 in `sample/` and `example_cpp_vci` in C++23 on the wrapper in `sample/cpp/`. The facts they share, the names, pins, rates, queue size, timing and release of the simulated devices, are stated once in `sample/example_devices.h`. Both have the same files with the same roles: a header, the module types, routes, devices and entry (`example_vci.c`, `example_cpp_vci.cpp`), the event queue with waiting and waking (`channel.c`, `channel.cpp`) and CAN (`can.c`, `can.cpp`); the C sample also has the K-line (`uart.c`) and its lock (`lock.c`), and the C++ sample keeps its event queue in `event_queue.hpp`, which the two-port test plug-in uses too.
 
 The first device is of a full module type and the second of a basic one, which lacks some capabilities, so its functions for them answer `vehiqlabs_VCI_UNSUPPORTED`:
 
