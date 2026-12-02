@@ -24,6 +24,13 @@ namespace samples_test {
 			   .basic_capabilities = vehiqlabs_VCI_CAP_CAN,
 			   .route_count = 1,
 			   .can_unplug = true},
+		sample{.plugin = "example_rust_vci",
+			   .full_type = "Example_Can",
+			   .basic_type = "Example_Can_Basic",
+			   .full_capabilities = vehiqlabs_VCI_CAP_CAN | vehiqlabs_VCI_CAP_CAN_RETIME,
+			   .basic_capabilities = vehiqlabs_VCI_CAP_CAN,
+			   .route_count = 1,
+			   .can_unplug = true},
 	};
 
 	void check_listings(const vehiqlabs_vci_table& table, const sample& tested)

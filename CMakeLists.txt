@@ -3,6 +3,7 @@ project(vehiqlabs_vci VERSION 0.3.0 LANGUAGES C)
 
 option(vehiqlabs_VCI_SAMPLE "Build the C sample plug-in" ${PROJECT_IS_TOP_LEVEL})
 option(vehiqlabs_VCI_CPP_SAMPLE "Build the C++ sample plug-in and the tests of the C++ wrapper" ${PROJECT_IS_TOP_LEVEL})
+option(vehiqlabs_VCI_RUST_SAMPLE "Build the Rust sample plug-in with cargo and run the contract and sample tests against it" OFF)
 option(vehiqlabs_VCI_STATIC_RUNTIME "Link the language runtime of the sample plug-ins statically, as a released plug-in does" ON)
 
 add_library(vehiqlabs_vci INTERFACE)
@@ -91,6 +92,18 @@ if(vehiqlabs_VCI_CPP_SAMPLE)
 		foreach(plugin example_vci example_cpp_vci)
 			add_test(NAME ${plugin}_contract_basic COMMAND vehiqlabs_vci_contract_test $<TARGET_FILE:${plugin}> --device 2 --partner 1)
 		endforeach()
+
+		if(vehiqlabs_VCI_RUST_SAMPLE)
+			find_program(vehiqlabs_VCI_CARGO cargo REQUIRED)
+			set(rust_plugin ${CMAKE_BINARY_DIR}/cargo/release/${CMAKE_SHARED_LIBRARY_PREFIX}example_rust_vci${CMAKE_SHARED_LIBRARY_SUFFIX})
+			add_custom_target(example_rust_vci ALL
+				COMMAND ${vehiqlabs_VCI_CARGO} build --release --locked --manifest-path sample/rust/Cargo.toml --target-dir ${CMAKE_BINARY_DIR}/cargo
+				WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} BYPRODUCTS ${rust_plugin} USES_TERMINAL)
+			add_dependencies(vehiqlabs_vci_contract_test example_rust_vci)
+			add_test(NAME example_rust_vci_contract COMMAND vehiqlabs_vci_contract_test ${rust_plugin} --partner 2)
+			add_test(NAME example_rust_vci_contract_basic COMMAND vehiqlabs_vci_contract_test ${rust_plugin} --device 2 --partner 1)
+			add_test(NAME example_rust_vci_sample COMMAND vehiqlabs_vci_samples_test ${rust_plugin} example_rust_vci)
+		endif()
 	endif()
 
 	add_library(vehiqlabs_vci_accepted OBJECT tests/rejected.cpp)
